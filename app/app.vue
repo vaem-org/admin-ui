@@ -31,6 +31,7 @@ else if (route.fullPath === '/') {
   await navigateTo('/assets')
 }
 
+const mainDrawer = ref(true)
 const items: {
   title: string
   to: string
@@ -54,6 +55,7 @@ const items: {
     <c-snackbar />
     <dialog-confirm />
     <v-navigation-drawer
+      v-model="mainDrawer"
       location="start"
       floating
     >
@@ -68,6 +70,11 @@ const items: {
       </v-list>
     </v-navigation-drawer>
     <div class="fill-height mx-5">
+      <v-app-bar class="d-sm-none">
+        <template #prepend>
+          <v-app-bar-nav-icon @click="mainDrawer = true" />
+        </template>
+      </v-app-bar>
       <nuxt-page />
     </div>
   </v-app>

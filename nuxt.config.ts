@@ -42,9 +42,11 @@ export default defineNuxtConfig({
       include: [
         '@date-io/dayjs',
         '@vaem/player',
-        'dayjs', // CJS
         'bytes', // CJS
+        'dayjs', // CJS
+        'hls.js',
         'json-tree-view-vue3',
+        'remeda',
         'webvtt-parser', // CJS
         'xlsx',
       ],

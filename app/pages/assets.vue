@@ -58,6 +58,7 @@ const headers: DataTableHeader[] = [
     value: 'title',
     width: '100%',
     sortable: true,
+    nowrap: true,
   },
   {
     title: 'Duration',
@@ -95,6 +96,7 @@ const headers: DataTableHeader[] = [
 
 const infoDialog = ref(false)
 const selectedItem = ref<Asset>()
+const drawer = ref<boolean>()
 
 const editSubtitleDialog = ref(false)
 function editSubtitle(item: Asset) {
@@ -224,6 +226,7 @@ watch(selected, (value) => {
     }, {
       replace: true,
     })
+    drawer.value = false
   }
   else {
     navigateTo({
@@ -323,6 +326,12 @@ async function refresh(showLoader = true) {
 function duration(item: Asset): string {
   return secondsToString(item.ffprobe?.format?.duration ?? 0)
 }
+
+function onClickRow() {
+  if (selected.value.length === 1) {
+    drawer.value = true
+  }
+}
 </script>
 
 <template>
@@ -337,6 +346,7 @@ function duration(item: Asset): string {
         default-sort="-createdAt"
         :populate="['job']"
         @items="onItems"
+        @click:row="onClickRow"
       >
         <template #filters>
           <v-combobox
@@ -454,6 +464,7 @@ function duration(item: Asset): string {
       </c-item-list>
     </v-main>
     <v-navigation-drawer
+      v-model="drawer"
       location="end"
       absolute
       width="480"
