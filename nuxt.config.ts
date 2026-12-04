@@ -53,6 +53,7 @@ export default defineNuxtConfig({
     public: {
       apiUrl: '',
       embedUrl: '',
+      showDownloads: false,
     },
   },
   experimental: {

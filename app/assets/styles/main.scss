@@ -115,3 +115,11 @@ body,
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
 }
+
+// Contain Nuxt DevTools onboard widget's absolutely-positioned glow so it
+// doesn't extend document scrollHeight by 24px and trigger unnecessary scrolling.
+devframes-onboard {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+}

@@ -23,6 +23,7 @@ const authStore = useAuthStore()
 const route = useRoute()
 const theme = useTheme()
 const { smAndDown } = useDisplay()
+const config = useRuntimeConfig()
 
 await authStore.initialise()
 
@@ -64,11 +65,15 @@ const items: {
     icon: 'mdi-cloud-upload-outline',
     to: '/uploads',
   },
-  {
-    title: 'Downloads',
-    icon: 'mdi-cloud-download-outline',
-    to: '/downloads',
-  },
+  ...config.public.showDownloads
+    ? [
+        {
+          title: 'Downloads',
+          icon: 'mdi-cloud-download-outline',
+          to: '/downloads',
+        },
+      ]
+    : [],
 ]
 </script>
 
