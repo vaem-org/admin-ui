@@ -49,25 +49,22 @@ const availableLabels = await api<string[]>('assets/distinct/labels')
 
 const headers: DataTableHeader[] = [
   {
-    title: '',
-    value: 'actions',
-    sortable: false,
-  },
-  {
     title: 'Title',
     value: 'title',
-    width: '100%',
+    width: '35%',
     sortable: true,
     nowrap: true,
   },
   {
     title: 'Duration',
     value: 'duration',
+    nowrap: true,
   },
   {
-    title: 'Public',
+    title: 'Visibility',
     value: 'public',
     sortable: true,
+    nowrap: true,
   },
   {
     title: 'Labels',
@@ -75,22 +72,20 @@ const headers: DataTableHeader[] = [
     sortable: true,
   },
   {
-    title: 'Progress',
+    title: 'Status',
     value: 'progress',
-  },
-  {
-    title: 'ETA',
-    value: 'eta',
-  },
-  {
-    title: 'Date',
-    value: 'createdAt',
-    nowrap: true,
-    sortable: true,
+    minWidth: '150px',
   },
   {
     title: 'Subtitles',
     value: 'subtitles',
+    nowrap: true,
+  },
+  {
+    title: 'Created',
+    value: 'createdAt',
+    nowrap: true,
+    sortable: true,
   },
 ]
 
@@ -335,138 +330,239 @@ function onClickRow() {
 </script>
 
 <template>
-  <div>
+  <div class="d-flex flex-column flex-grow-1">
     <v-main>
-      <c-item-list
-        ref="items"
-        v-model="selected"
-        url="assets"
-        :headers="headers"
-        :filter="filter"
-        default-sort="-createdAt"
-        :populate="['job']"
-        @items="onItems"
-        @click:row="onClickRow"
-      >
-        <template #filters>
-          <v-combobox
-            v-model="labels"
-            :items="availableLabels"
-            label="Labels"
-            multiple
-            chips
-            closable-chips
-          />
-        </template>
-        <template #toolbar>
-          <v-btn
-            :disabled="selected.length !== 1 || selected[0]?.state !== 'verified'"
-            @click="preview(selected[0])"
-          >
-            Preview
-          </v-btn>
-          <v-btn
-            :disabled="selected.length !== 1 || selected[0]?.state !== 'verified'"
-            @click="download(selected[0])"
-          >
-            Download
-          </v-btn>
-          <v-btn
-            :disabled="selected.length !== 1 || selected[0]?.state !== 'verified'"
-            @click="shareAsset(selected[0])"
-          >
-            Share
-          </v-btn>
-          <v-btn
-            :disabled="selected.length !== 1 || selected[0]?.state !== 'verified'"
-            @click="embed(selected[0])"
-          >
-            Embed
-          </v-btn>
-          <v-btn
-            :disabled="selected.length === 0"
-            @click="remove(selected)"
-          >
-            Remove
-          </v-btn>
-          <v-btn
-            :loading="exporting"
-            :disabled="exporting"
-            @click="exportItems"
-          >
-            Export
-          </v-btn>
-        </template>
-        <template #contextMenu="{ item }">
-          <v-list>
-            <v-list-item
-              v-if="Object.keys(item.subtitles ?? {}).length > 0"
-              title="Edit subtitle"
-              @click="editSubtitle(item)"
-            />
-            <v-list-item
-              title="Show info"
-              @click="showInfo(item)"
-            />
-            <v-list-item
-              title="Copy stream url"
-              @click="copyStreamUrl(item)"
-            />
-            <v-list-item
-              title="Copy id"
-              @click="copy(item._id)"
-            />
-            <v-list-item
-              title="Remove"
-              @click="remove([item])"
-            />
-          </v-list>
-        </template>
-        <template #[`item.public`]="{ value }">
-          {{ value ? 'yes' : 'no' }}
-        </template>
-        <template #[`item.labels`]="{ value, item }">
-          <div class="d-flex flex-wrap ga-1 my-1">
-            <v-chip
-              v-for="label of value"
-              :key="`${item._id}-${label}`"
+      <div class="pa-4 pa-md-6">
+        <c-item-list
+          ref="items"
+          v-model="selected"
+          url="assets"
+          title="Assets"
+          subtitle="Manage encoded video assets, subtitles, and sharing."
+          :headers="headers"
+          :filter="filter"
+          default-sort="-createdAt"
+          :populate="['job']"
+          @items="onItems"
+          @click:row="onClickRow"
+        >
+          <template #headerActions>
+            <v-btn
+              variant="outlined"
+              prepend-icon="mdi-export-variant"
+              :loading="exporting"
+              :disabled="exporting"
+              @click="exportItems"
             >
-              {{ label }}
-            </v-chip>
-          </div>
-        </template>
-        <template #[`item.subtitles`]="{ value }">
-          {{ Object.keys(value ?? {}).length > 0 ? 'yes' : 'no' }}
-        </template>
-        <template #[`item.createdAt`]="{ value }">
-          {{ dayjs(value).format('YYYY-MM-DD HH:mm:ss') }}
-        </template>
-        <template #[`item.progress`]="{ item }">
-          <v-progress-linear
-            v-bind="progress(item)"
-          />
-        </template>
-        <template #[`item.eta`]="{ item }">
-          <div
-            v-if="!['completed', 'verified'].includes(item.state)"
-            class="text-no-wrap"
-          >
-            <v-icon
-              small
-              icon="mdi-clock-outline"
+              Export
+            </v-btn>
+          </template>
+          <template #filters>
+            <v-combobox
+              v-model="labels"
+              :items="availableLabels"
+              label="Filter by labels"
+              prepend-inner-icon="mdi-tag-multiple-outline"
+              multiple
+              chips
+              closable-chips
+              hide-details
+              clearable
             />
-            {{ eta(item) }}
-          </div>
-        </template>
-        <template #[`item.duration`]="{ item }">
-          {{ duration(item) }}
-        </template>
-      </c-item-list>
+          </template>
+          <template #toolbar>
+            <v-btn
+              size="small"
+              variant="tonal"
+              color="primary"
+              prepend-icon="mdi-play-circle-outline"
+              :disabled="selected.length !== 1 || selected[0]?.state !== 'verified'"
+              @click="preview(selected[0])"
+            >
+              Preview
+            </v-btn>
+            <v-btn
+              size="small"
+              variant="tonal"
+              prepend-icon="mdi-download-outline"
+              :disabled="selected.length !== 1 || selected[0]?.state !== 'verified'"
+              @click="download(selected[0])"
+            >
+              Download
+            </v-btn>
+            <v-btn
+              size="small"
+              variant="tonal"
+              prepend-icon="mdi-share-variant-outline"
+              :disabled="selected.length !== 1 || selected[0]?.state !== 'verified'"
+              @click="shareAsset(selected[0])"
+            >
+              Share
+            </v-btn>
+            <v-btn
+              size="small"
+              variant="tonal"
+              prepend-icon="mdi-code-tags"
+              :disabled="selected.length !== 1 || selected[0]?.state !== 'verified'"
+              @click="embed(selected[0])"
+            >
+              Embed
+            </v-btn>
+            <v-btn
+              size="small"
+              variant="tonal"
+              color="error"
+              prepend-icon="mdi-trash-can-outline"
+              :disabled="selected.length === 0"
+              @click="remove(selected)"
+            >
+              Remove
+            </v-btn>
+          </template>
+          <template #contextMenu="{ item }">
+            <v-list
+              min-width="190"
+              border
+              rounded="lg"
+            >
+              <v-list-item
+                v-if="Object.keys(item.subtitles ?? {}).length > 0"
+                title="Edit subtitle"
+                prepend-icon="mdi-subtitles-outline"
+                @click="editSubtitle(item)"
+              />
+              <v-list-item
+                title="Show info"
+                prepend-icon="mdi-code-json"
+                @click="showInfo(item)"
+              />
+              <v-list-item
+                title="Copy stream URL"
+                prepend-icon="mdi-link-variant"
+                @click="copyStreamUrl(item)"
+              />
+              <v-list-item
+                title="Copy ID"
+                prepend-icon="mdi-identifier"
+                @click="copy(item._id)"
+              />
+              <v-divider class="my-1" />
+              <v-list-item
+                title="Remove"
+                prepend-icon="mdi-trash-can-outline"
+                base-color="error"
+                @click="remove([item])"
+              />
+            </v-list>
+          </template>
+          <template #[`item.title`]="{ value }">
+            <span class="font-weight-medium">{{ value }}</span>
+          </template>
+          <template #[`item.duration`]="{ item }">
+            <span class="tabular-nums text-medium-emphasis">{{ duration(item) }}</span>
+          </template>
+          <template #[`item.public`]="{ value }">
+            <v-chip
+              :color="value ? 'success' : undefined"
+              :variant="value ? 'tonal' : 'outlined'"
+              :prepend-icon="value ? 'mdi-earth' : 'mdi-lock-outline'"
+              size="x-small"
+            >
+              {{ value ? 'Public' : 'Private' }}
+            </v-chip>
+          </template>
+          <template #[`item.labels`]="{ value, item }">
+            <div
+              v-if="value?.length"
+              class="d-flex flex-wrap ga-1 my-1"
+            >
+              <v-chip
+                v-for="label of value"
+                :key="`${item._id}-${label}`"
+                size="x-small"
+                variant="tonal"
+                color="primary"
+              >
+                {{ label }}
+              </v-chip>
+            </div>
+            <span
+              v-else
+              class="text-medium-emphasis"
+            >—</span>
+          </template>
+          <template #[`item.subtitles`]="{ value }">
+            <div
+              v-if="Object.keys(value ?? {}).length > 0"
+              class="d-flex flex-wrap ga-1"
+            >
+              <v-chip
+                v-for="lang of Object.keys(value ?? {})"
+                :key="lang"
+                size="x-small"
+                variant="tonal"
+                class="text-uppercase font-weight-medium"
+              >
+                {{ lang }}
+              </v-chip>
+            </div>
+            <span
+              v-else
+              class="text-medium-emphasis"
+            >—</span>
+          </template>
+          <template #[`item.createdAt`]="{ value }">
+            <span class="tabular-nums text-medium-emphasis">
+              {{ dayjs(value).format('YYYY-MM-DD HH:mm') }}
+            </span>
+          </template>
+          <template #[`item.progress`]="{ item }">
+            <div
+              v-if="item.state === 'verified'"
+              class="d-flex align-center ga-1"
+            >
+              <v-chip
+                color="success"
+                variant="tonal"
+                prepend-icon="mdi-check-circle-outline"
+                size="x-small"
+              >
+                Verified
+              </v-chip>
+            </div>
+            <div
+              v-else
+              class="d-flex flex-column ga-1"
+              style="min-width: 120px;"
+            >
+              <div class="d-flex align-center justify-space-between text-caption">
+                <span class="text-capitalize text-medium-emphasis">{{ item.state }}</span>
+                <span
+                  v-if="eta(item)"
+                  class="tabular-nums text-medium-emphasis d-flex align-center ga-1"
+                >
+                  <v-icon
+                    size="12"
+                    icon="mdi-clock-outline"
+                  />
+                  {{ eta(item) }}
+                </span>
+              </div>
+              <v-progress-linear
+                v-bind="progress(item)"
+                height="6"
+                rounded="pill"
+              />
+            </div>
+          </template>
+        </c-item-list>
+      </div>
     </v-main>
+
     <v-navigation-drawer
       v-model="drawer"
       location="end"
-      absolute
+      border="s"
       width="480"
     >
       <nuxt-page
@@ -474,16 +570,30 @@ function onClickRow() {
         @saved="onSaved"
       />
     </v-navigation-drawer>
+
     <v-dialog
       v-model="infoDialog"
-      width="720px"
+      width="720"
     >
       <v-card>
-        <v-card-text>
+        <v-card-title class="d-flex align-center justify-space-between">
+          <span>Asset Metadata</span>
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            @click="infoDialog = false"
+          />
+        </v-card-title>
+        <v-divider />
+        <v-card-text
+          class="overflow-y-auto"
+          style="max-height: 70vh;"
+        >
           <c-tree-view
             v-if="selectedItem"
             :value="selectedItem"
-            class="py-3"
+            class="py-2"
             :options="{ maxDepth: 1 }"
           />
         </v-card-text>

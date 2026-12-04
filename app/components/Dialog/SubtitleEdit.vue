@@ -371,38 +371,46 @@ function getRowProps({ item }: {
         validate-on="lazy submit"
         @submit.prevent="submit"
       >
-        <v-card-title>
-          Edit subtitle
-          <span
-            v-if="title"
-          >
-            "{{ title }}"
+        <v-card-title class="d-flex align-center justify-space-between">
+          <span>
+            Edit subtitle
+            <span
+              v-if="title"
+              class="text-medium-emphasis"
+            >
+              “{{ title }}”
+            </span>
           </span>
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            @click="model = false"
+          />
         </v-card-title>
+        <v-divider />
         <v-card-text>
           <v-row>
             <v-col>
               <div
-                class="flex-grow-1 overflow-y-auto overflow-x-hidden height"
+                class="flex-grow-1 overflow-y-auto overflow-x-hidden height d-flex flex-column ga-3 pr-1"
               >
                 <v-select
                   v-if="availableLanguages.length > 1"
                   v-model="language"
                   :items="availableLanguages"
                   label="Language"
-                  filled
                   autofocus
                 />
                 <input-asset
                   v-if="!asset"
                   v-model="assetId"
-                  filled
                   label="Asset"
                   :rules="[(v: string) => !!v || 'Please select an asset']"
                 />
                 <v-responsive
                   :aspect-ratio="16/9"
-                  class="mb-5"
+                  class="rounded-lg overflow-hidden bg-black flex-shrink-0"
                 >
                   <vaem-player
                     v-if="stream && model"
@@ -417,14 +425,12 @@ function getRowProps({ item }: {
                   v-model="speedAdjustment"
                   label="Speed adjustment"
                   :items="speedAdjustmentItems"
-                  filled
                 />
                 <v-slide-y-transition>
                   <v-number-input
                     v-if="speedAdjustment !== 'manual'"
                     v-model="delay"
                     label="Delay (s)"
-                    filled
                     type="number"
                     :precision="null"
                   />
@@ -435,7 +441,6 @@ function getRowProps({ item }: {
                     v-model="factor"
                     type="number"
                     label="Factor"
-                    filled
                     :precision="null"
                   />
                   <v-row v-else-if="speedAdjustment === 'framerate'">
@@ -444,7 +449,6 @@ function getRowProps({ item }: {
                         v-model="sourceFramerate"
                         :items="frameRates"
                         label="Source"
-                        filled
                       />
                     </v-col>
                     <v-col>
@@ -452,7 +456,6 @@ function getRowProps({ item }: {
                         v-model="destinationFramerate"
                         :items="frameRates"
                         label="Destination"
-                        filled
                       />
                     </v-col>
                   </v-row>
@@ -466,7 +469,6 @@ function getRowProps({ item }: {
                           v-model="item.index"
                           type="number"
                           :label="`Index ${1 + index}`"
-                          outlined
                           persistent-hint
                           :hint="cues[item.index] && cues[item.index]?.text"
                         />
@@ -475,7 +477,6 @@ function getRowProps({ item }: {
                         <input-time
                           v-model="item.destination"
                           label="Time"
-                          outlined
                         />
                       </v-col>
                     </v-row>
@@ -485,37 +486,40 @@ function getRowProps({ item }: {
             </v-col>
             <v-col class="d-flex flex-column">
               <div
-                class="flex-grow-1 overflow-y-auto height"
+                class="flex-grow-1 overflow-y-auto height rounded-lg border"
               >
                 <v-data-table-virtual
                   ref="table"
                   :headers="cueHeaders"
                   :items="rows"
-                  class="cues"
+                  class="cues vaem-data-table"
                   height="600"
                   fixed-header
                   :row-props="getRowProps"
                   @click:row="navigate"
                 >
                   <template #[`item.cue.startTime`]="{ item }">
-                    {{ secondsToString(item.cue.startTime) }}
+                    <span class="tabular-nums">{{ secondsToString(item.cue.startTime) }}</span>
                   </template>
                   <template #[`item.cue.endTime`]="{ item }">
-                    {{ secondsToString(item.cue.endTime) }}
+                    <span class="tabular-nums">{{ secondsToString(item.cue.endTime) }}</span>
                   </template>
                   <template #[`item.actions`]="{ index }">
                     <div class="actions">
                       <v-btn
                         v-if="!deleteLines.includes(index)"
-                        icon="mdi-delete"
-                        variant="plain"
-                        @click.prevent="deleteLine(index)"
+                        icon="mdi-delete-outline"
+                        variant="text"
+                        size="small"
+                        color="error"
+                        @click.stop.prevent="deleteLine(index)"
                       />
                       <v-btn
                         v-else
                         icon="mdi-undo"
-                        variant="plain"
-                        @click.prevent="undeleteLine(index)"
+                        variant="text"
+                        size="small"
+                        @click.stop.prevent="undeleteLine(index)"
                       />
                     </div>
                   </template>
@@ -524,16 +528,19 @@ function getRowProps({ item }: {
             </v-col>
           </v-row>
         </v-card-text>
+        <v-divider />
         <v-card-actions>
           <v-spacer />
           <v-btn
             type="button"
+            variant="text"
             @click="model = false"
           >
             Cancel
           </v-btn>
           <v-btn
             color="primary"
+            variant="flat"
             type="submit"
             :loading="saving"
             :disabled="saving"

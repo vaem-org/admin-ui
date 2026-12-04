@@ -21,6 +21,8 @@ import '@vaem/player/style.css'
 
 const authStore = useAuthStore()
 const route = useRoute()
+const theme = useTheme()
+const { smAndDown } = useDisplay()
 
 await authStore.initialise()
 
@@ -31,7 +33,22 @@ else if (route.fullPath === '/') {
   await navigateTo('/assets')
 }
 
-const mainDrawer = ref(true)
+const savedTheme = useLocalStorage('vaem-theme', 'vaemDark')
+watch(savedTheme, (value) => {
+  theme.change(value)
+}, {
+  immediate: true,
+})
+
+function toggleTheme() {
+  savedTheme.value = savedTheme.value === 'vaemDark' ? 'vaemLight' : 'vaemDark'
+}
+
+const isDark = computed(() => theme.global.current.value.dark)
+
+const mainDrawer = ref(!smAndDown.value)
+const rail = useLocalStorage('vaem-nav-rail', false)
+
 const items: {
   title: string
   to: string
@@ -39,12 +56,12 @@ const items: {
 }[] = [
   {
     title: 'Assets',
-    icon: 'mdi-video',
+    icon: 'mdi-video-outline',
     to: '/assets',
   },
   {
     title: 'Uploads',
-    icon: 'mdi-folder',
+    icon: 'mdi-cloud-upload-outline',
     to: '/uploads',
   },
 ]
@@ -55,27 +72,107 @@ const items: {
     <c-snackbar />
     <dialog-confirm />
     <v-navigation-drawer
+      v-if="route.name !== 'login'"
       v-model="mainDrawer"
+      :rail="rail && !smAndDown"
       location="start"
-      floating
+      width="240"
+      border="e"
+      class="vaem-sidebar"
     >
-      <v-list nav>
+      <div class="d-flex align-center justify-space-between px-3 py-4">
+        <div
+          class="d-flex align-center overflow-hidden"
+          :class="{ 'justify-center w-100': rail && !smAndDown }"
+        >
+          <c-vaem-logo
+            :icon-only="rail && !smAndDown"
+            :height="rail && !smAndDown ? 32 : 44"
+            class="cursor-pointer"
+            @click="rail = false"
+          />
+        </div>
+        <v-btn
+          v-if="!smAndDown && !rail"
+          icon="mdi-chevron-left"
+          variant="text"
+          size="small"
+          density="comfortable"
+          title="Collapse sidebar"
+          @click="rail = true"
+        />
+      </div>
+
+      <v-divider class="mx-3 mb-2" />
+
+      <div
+        v-if="!rail || smAndDown"
+        class="text-overline text-medium-emphasis px-4 pt-1 pb-1"
+      >
+        Library
+      </div>
+
+      <v-list
+        nav
+        class="px-2"
+      >
         <v-list-item
           v-for="item of items"
           :key="item.to"
           :to="item.to"
           :title="item.title"
           :prepend-icon="item.icon"
+          color="primary"
+          rounded="lg"
+          class="mb-1"
         />
       </v-list>
+
+      <template #append>
+        <v-divider class="mx-3" />
+        <div class="pa-2 d-flex flex-column ga-1">
+          <v-btn
+            v-if="!smAndDown && rail"
+            icon="mdi-chevron-right"
+            variant="text"
+            size="small"
+            class="mx-auto"
+            title="Expand sidebar"
+            @click="rail = false"
+          />
+          <v-btn
+            :block="!rail || smAndDown"
+            :icon="rail && !smAndDown ? (isDark ? 'mdi-weather-sunny' : 'mdi-weather-night') : undefined"
+            :prepend-icon="!rail || smAndDown ? (isDark ? 'mdi-weather-sunny' : 'mdi-weather-night') : undefined"
+            variant="text"
+            size="small"
+            class="justify-start"
+            :class="{ 'mx-auto justify-center': rail && !smAndDown }"
+            :title="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
+            @click="toggleTheme"
+          >
+            <template v-if="!rail || smAndDown">
+              {{ isDark ? 'Light mode' : 'Dark mode' }}
+            </template>
+          </v-btn>
+        </div>
+      </template>
     </v-navigation-drawer>
-    <div class="fill-height mx-5">
-      <v-app-bar class="d-sm-none">
-        <template #prepend>
-          <v-app-bar-nav-icon @click="mainDrawer = true" />
-        </template>
-      </v-app-bar>
-      <nuxt-page />
-    </div>
+
+    <v-app-bar
+      v-if="route.name !== 'login' && smAndDown"
+      flat
+      border="b"
+      density="comfortable"
+    >
+      <template #prepend>
+        <v-app-bar-nav-icon @click="mainDrawer = !mainDrawer" />
+      </template>
+      <v-app-bar-title>
+        <c-vaem-logo :height="30" />
+      </v-app-bar-title>
+    </v-app-bar>
+
+    <nuxt-page />
   </v-app>
 </template>

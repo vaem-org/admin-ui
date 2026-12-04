@@ -108,12 +108,25 @@ async function submit(validate: SubmitEventPromise) {
     :persistent="!!info"
   >
     <v-card>
+      <v-card-title class="d-flex align-center justify-space-between">
+        <span class="text-truncate">Preview {{ file?.name }}</span>
+        <v-btn
+          icon="mdi-close"
+          variant="text"
+          size="small"
+          @click="model = false"
+        />
+      </v-card-title>
+      <v-divider />
       <v-form
         validate-on="lazy submit"
         @submit.prevent="submit"
       >
         <v-card-text>
-          <div v-if="file && !info">
+          <div
+            v-if="file && !info"
+            class="d-flex flex-column ga-3"
+          >
             <input-audio-streams
               v-model="audio"
               :file="file"
@@ -125,6 +138,7 @@ async function submit(validate: SubmitEventPromise) {
           </div>
           <v-responsive
             v-if="info"
+            class="rounded-lg overflow-hidden bg-black"
           >
             <video
               ref="video"
@@ -136,23 +150,31 @@ async function submit(validate: SubmitEventPromise) {
           v-if="!info"
         >
           <v-spacer />
-          <v-btn @click="model = false">
+          <v-btn
+            variant="text"
+            @click="model = false"
+          >
             Cancel
           </v-btn>
           <v-btn
             type="submit"
             color="primary"
+            variant="flat"
             :loading="submitting"
             :disabled="submitting"
           >
-            Start
+            Start preview
           </v-btn>
         </v-card-actions>
         <v-card-actions
           v-else
         >
           <v-spacer />
-          <v-btn @click="model = false">
+          <v-btn
+            variant="flat"
+            color="primary"
+            @click="model = false"
+          >
             Close
           </v-btn>
         </v-card-actions>

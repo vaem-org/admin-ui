@@ -50,25 +50,46 @@ onMounted(async () => {
 </script>
 
 <template>
-  <v-container>
-    <v-progress-circular
-      v-if="!error"
-      indeterminate
-    />
-    <div v-else>
-      <v-alert
-        color="error"
-        border="start"
+  <v-main class="d-flex align-center justify-center fill-height">
+    <v-card
+      width="380"
+      class="pa-6 text-center"
+    >
+      <div
+        v-if="!error"
+        class="d-flex flex-column align-center ga-4 py-4"
       >
-        An error occurred.
-      </v-alert>
-      <v-btn
-        to="/"
-        class="mt-5"
-        color="primary"
+        <v-progress-circular
+          indeterminate
+          color="primary"
+          size="36"
+          width="3"
+        />
+        <div class="text-body-2 text-medium-emphasis">
+          Signing you in…
+        </div>
+      </div>
+      <div
+        v-else
+        class="d-flex flex-column ga-4"
       >
-        Retry
-      </v-btn>
-    </div>
-  </v-container>
+        <v-alert
+          color="error"
+          variant="tonal"
+          icon="mdi-alert-circle-outline"
+          class="text-left"
+        >
+          Authentication failed. Please try again.
+        </v-alert>
+        <v-btn
+          to="/"
+          color="primary"
+          variant="flat"
+          block
+        >
+          Retry
+        </v-btn>
+      </div>
+    </v-card>
+  </v-main>
 </template>

@@ -86,20 +86,31 @@ async function submit(validate: SubmitEventPromise) {
     <v-card
       :loading="loading"
     >
+      <v-card-title class="d-flex align-center justify-space-between">
+        <span>Advanced encode</span>
+        <v-btn
+          icon="mdi-close"
+          variant="text"
+          size="small"
+          :disabled="loading"
+          @click="model = false"
+        />
+      </v-card-title>
+      <v-divider />
       <v-form
         validate-on="lazy submit"
         @submit.prevent="submit"
       >
-        <v-card-text>
+        <v-card-text class="d-flex flex-column ga-3">
           <v-switch
             v-model="useCustomAudioFilter"
             label="Use custom audio filter"
+            hide-details
           />
           <v-text-field
             v-if="useCustomAudioFilter"
             v-model="customAudioFilter"
             label="Custom audio filter"
-            filled
           />
           <input-audio-streams
             v-if="!useCustomAudioFilter"
@@ -109,20 +120,29 @@ async function submit(validate: SubmitEventPromise) {
           <v-text-field
             v-model="ss"
             label="Start time offset"
-            filled
           />
           <v-switch
             v-model="copyHighestVariant"
             label="Copy highest variant"
+            hide-details
           />
         </v-card-text>
         <v-card-actions>
           <v-spacer />
           <v-btn
+            variant="text"
+            :disabled="loading"
+            @click="model = false"
+          >
+            Cancel
+          </v-btn>
+          <v-btn
             type="submit"
+            color="primary"
+            variant="flat"
             :loading="loading"
           >
-            Save
+            Start encode
           </v-btn>
         </v-card-actions>
       </v-form>

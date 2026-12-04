@@ -92,61 +92,82 @@ watch(copied, (value) => {
     width="600"
   >
     <v-card>
-      <v-card-title>
-        <span>Embed <em>{{ item.title }}</em></span>
+      <v-card-title class="d-flex align-center justify-space-between">
+        <span class="text-truncate">Embed <em>{{ item.title }}</em></span>
+        <v-btn
+          icon="mdi-close"
+          variant="text"
+          size="small"
+          @click="model = false"
+        />
       </v-card-title>
-      <v-card-text>
-        <v-switch
-          v-model="controls"
-          label="Controls"
-        />
-        <v-switch
-          v-model="autoplay"
-          label="Auto play"
-        />
-        <v-switch
-          v-model="muted"
-          label="Muted"
-        />
-        <v-switch
-          v-model="loop"
-          label="Loop"
-        />
-        <div class="d-flex">
+      <v-divider />
+      <v-card-text class="d-flex flex-column ga-4">
+        <div class="d-flex flex-wrap ga-4">
+          <v-switch
+            v-model="controls"
+            label="Controls"
+            hide-details
+          />
+          <v-switch
+            v-model="autoplay"
+            label="Auto play"
+            hide-details
+          />
+          <v-switch
+            v-model="muted"
+            label="Muted"
+            hide-details
+          />
+          <v-switch
+            v-model="loop"
+            label="Loop"
+            hide-details
+          />
+        </div>
+        <div class="d-flex align-center ga-2">
           <v-text-field
             v-model="embedUrl"
-            label="URL"
+            label="Embed URL"
             readonly
-            filled
+            hide-details
           />
           <v-btn
-            small
-            icon
-            class="ma-2"
+            size="small"
+            variant="tonal"
+            color="primary"
+            icon="mdi-content-copy"
+            title="Copy URL"
             @click="copy(embedUrl)"
-          >
-            <v-icon>mdi-content-copy</v-icon>
-          </v-btn>
+          />
         </div>
-        <div class="d-flex">
+        <div class="d-flex align-start ga-2">
           <v-textarea
             v-model="embedCode"
             label="HTML"
-            filled
             readonly
+            rows="3"
+            hide-details
           />
           <v-btn
-            small
+            size="small"
+            variant="tonal"
+            color="primary"
             icon="mdi-content-copy"
-            class="ma-2"
+            title="Copy HTML"
+            class="mt-1"
             @click="copy(embedCode)"
           />
         </div>
       </v-card-text>
       <v-card-actions>
         <v-spacer />
-        <v-btn @click="model = false">
-          Close
+        <v-btn
+          variant="flat"
+          color="primary"
+          @click="model = false"
+        >
+          Done
         </v-btn>
       </v-card-actions>
     </v-card>

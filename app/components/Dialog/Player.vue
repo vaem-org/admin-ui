@@ -50,14 +50,16 @@ const textTracks = computed(() => {
 <template>
   <v-dialog
     v-model="model"
-    width="600px"
+    width="800"
   >
-    <vaem-player
-      v-if="stream && model"
-      :src="stream.stream"
-      autoplay
-      :text-tracks="textTracks"
-      :aspect-ratio="16/9"
-    />
+    <v-card class="overflow-hidden bg-black">
+      <vaem-player
+        v-if="stream && model"
+        :src="stream.stream"
+        autoplay
+        :text-tracks="textTracks"
+        :aspect-ratio="16/9"
+      />
+    </v-card>
   </v-dialog>
 </template>

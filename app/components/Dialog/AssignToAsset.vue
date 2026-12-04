@@ -76,15 +76,23 @@ async function submit(validate: SubmitEventPromise) {
     <v-card
       :loading="loading"
     >
-      <v-card-title>
-        <span>Assign <strong>{{ name }}</strong> to asset.</span>
+      <v-card-title class="d-flex align-center justify-space-between">
+        <span class="text-truncate">Assign <strong>{{ name }}</strong> to asset</span>
+        <v-btn
+          icon="mdi-close"
+          variant="text"
+          size="small"
+          :disabled="loading"
+          @click="model = false"
+        />
       </v-card-title>
+      <v-divider />
       <v-form
         ref="form"
         validate-on="lazy submit"
         @submit.prevent="submit"
       >
-        <v-card-text>
+        <v-card-text class="d-flex flex-column ga-3">
           <input-asset
             v-model="asset"
             label="Asset"
@@ -95,13 +103,21 @@ async function submit(validate: SubmitEventPromise) {
             v-model="language"
             label="Language"
             :items="languages"
-            class="mt-3"
             :rules="[(v: string) => !!v || 'Select a language']"
           />
         </v-card-text>
         <v-card-actions>
           <v-spacer />
           <v-btn
+            variant="text"
+            :disabled="loading"
+            @click="model = false"
+          >
+            Cancel
+          </v-btn>
+          <v-btn
+            color="primary"
+            variant="flat"
             :loading="loading"
             :disabled="loading"
             type="submit"

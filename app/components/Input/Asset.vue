@@ -66,9 +66,9 @@ watchDebounced(searchInput, async (value) => {
 <template>
   <v-autocomplete
     v-model="model"
-    v-model:search-input="searchInput"
+    v-model:search="searchInput"
     :items="assets"
-    item-text="title"
+    item-title="title"
     item-value="_id"
     :rules="[(v: string) => !!v || 'Please select an asset']"
     autocomplete="off"

@@ -1,0 +1,117 @@
+/*
+ * VAEM - Asset manager
+ * Copyright (C) 2026  Wouter van de Molengraft
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+:root {
+  --vaem-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --vaem-border-subtle: rgba(148, 163, 184, 0.14);
+}
+
+html,
+body,
+.v-application {
+  font-family: var(--vaem-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+// Modern button typography (no ALL-CAPS Material 2 look)
+.v-btn {
+  text-transform: none !important;
+  letter-spacing: -0.005em !important;
+  font-weight: 500 !important;
+}
+
+// Dialog backdrop blur & card polish
+.v-dialog > .v-overlay__scrim {
+  backdrop-filter: blur(4px);
+}
+
+.v-dialog .v-card-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  padding: 20px 24px 12px;
+}
+
+.v-dialog .v-card-text {
+  padding: 12px 24px 20px;
+}
+
+.v-dialog .v-card-actions {
+  padding: 12px 20px 18px;
+  gap: 8px;
+}
+
+// Data table refinement
+.vaem-data-table {
+  background: transparent !important;
+
+  .v-table__wrapper > table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  thead th {
+    font-size: 0.72rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: rgb(var(--v-theme-on-surface-variant)) !important;
+    background: rgba(var(--v-theme-surface-light), 0.7) !important;
+    border-bottom: 1px solid var(--vaem-border-subtle) !important;
+    height: 42px !important;
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    transition: background-color 140ms ease;
+
+    &:hover {
+      background-color: rgba(var(--v-theme-on-surface), 0.035) !important;
+      cursor: pointer;
+    }
+
+    &.v-data-table__selected {
+      background-color: rgba(var(--v-theme-primary), 0.1) !important;
+    }
+  }
+
+  tbody td {
+    border-bottom: 1px solid rgba(148, 163, 184, 0.08) !important;
+    font-size: 0.875rem;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+  }
+
+  .v-data-table-footer {
+    border-top: 1px solid var(--vaem-border-subtle);
+    padding: 8px 16px;
+    font-size: 0.8125rem;
+    color: rgb(var(--v-theme-on-surface-variant));
+  }
+}
+
+// Subtle scrollbars
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+}

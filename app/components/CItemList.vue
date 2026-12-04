@@ -24,6 +24,8 @@ import dayjs from 'dayjs'
 const props = withDefaults(defineProps<{
   headers: DataTableHeader[]
   url: string
+  title?: string
+  subtitle?: string
   populate?: string[]
   filter?: Record<string, unknown>
   defaultSort?: string
@@ -36,8 +38,9 @@ const model = defineModel<T[]>({
 })
 
 const slots = defineSlots<{
-  contextMenu: []
+  contextMenu: [{ item: T }]
   filters: []
+  headerActions: []
   toolbar: []
 }>()
 
@@ -99,8 +102,8 @@ const modifiedHeaders = computed<DataTableHeader[]>(() => {
   return !slots.contextMenu
     ? props.headers
     : [
-        { title: '', value: 'contextMenu', sortable: false },
         ...props.headers,
+        { title: '', value: 'contextMenu', sortable: false, align: 'end', width: 48 },
       ]
 })
 
@@ -165,7 +168,7 @@ watchDebounced(search, () => refresh(), {
 })
 
 function clickRow(event: Event, { item }: { item: T }) {
-  if (!model.value.some(({ _id }) => _id === item.id)) {
+  if (!model.value.some(({ _id }) => _id === item._id)) {
     model.value = [item]
   }
   emit('click:row', event, { item })
@@ -231,97 +234,150 @@ async function exportItems(filenamePrefix: string,
 </script>
 
 <template>
-  <div class="elevation-1">
-    <v-row
-      row
-      wrap
-      align="center"
-      class="mb-3"
+  <div class="d-flex flex-column ga-4">
+    <div
+      v-if="title || slots.headerActions"
+      class="d-flex flex-wrap align-center justify-space-between ga-3"
     >
-      <v-col
-        cols="12"
-        md="3"
-        class="order-md-2"
+      <div>
+        <div class="d-flex align-center ga-3">
+          <h1
+            v-if="title"
+            class="text-h5 font-weight-bold"
+            style="letter-spacing: -0.02em;"
+          >
+            {{ title }}
+          </h1>
+          <v-chip
+            size="small"
+            variant="tonal"
+            color="primary"
+            class="tabular-nums font-weight-medium"
+          >
+            {{ data.total }}
+          </v-chip>
+        </div>
+        <p
+          v-if="subtitle"
+          class="text-body-2 text-medium-emphasis mt-1 mb-0"
+        >
+          {{ subtitle }}
+        </p>
+      </div>
+      <div
+        v-if="slots.headerActions"
+        class="d-flex flex-wrap align-center ga-2"
       >
-        <div class="d-flex align-center">
+        <slot name="headerActions" />
+      </div>
+    </div>
+
+    <v-card class="overflow-hidden">
+      <div class="d-flex flex-wrap align-center justify-space-between ga-3 pa-3 border-b">
+        <div class="d-flex flex-wrap align-center ga-2">
+          <v-chip
+            v-if="model.length > 0"
+            color="primary"
+            variant="tonal"
+            closable
+            class="tabular-nums font-weight-medium"
+            @click:close="model = []"
+          >
+            {{ model.length }} selected
+          </v-chip>
+          <slot name="toolbar" />
+        </div>
+
+        <div class="d-flex align-center ga-2 flex-grow-1 flex-sm-grow-0">
           <v-text-field
             v-model="search"
             prepend-inner-icon="mdi-magnify"
-            placeholder="Search"
+            placeholder="Search…"
             clearable
             hide-details
-            dense
-            filled
-            solo
+            style="min-width: 220px; max-width: 300px;"
+            class="flex-grow-1"
           />
           <v-btn
             v-if="slots.filters"
+            :color="showFilters || filter ? 'primary' : undefined"
+            :variant="showFilters || filter ? 'tonal' : 'outlined'"
             icon="mdi-filter-variant"
-            class="ml-3"
+            size="small"
+            density="comfortable"
+            title="Toggle filters"
             @click="showFilters = !showFilters"
           />
-        </div>
-      </v-col>
-      <v-col
-        cols="12"
-        md="9"
-      >
-        <div class="d-flex flex-wrap ga-3 mt-3">
-          <slot name="toolbar" />
-        </div>
-      </v-col>
-    </v-row>
-    <v-expand-transition>
-      <div v-if="showFilters">
-        <slot name="filters" />
-      </div>
-    </v-expand-transition>
-
-    <v-data-table-server
-      v-model="selected"
-      v-model:page="page"
-      v-model:items-per-page="itemsPerPage"
-      v-model:sort-by="internalSortBy"
-      :headers="modifiedHeaders"
-      :items="data.items"
-      :items-length="data.total"
-      show-select
-      must-sort
-      item-value="_id"
-      :loading="status === 'pending' && showLoader"
-      :mobile-breakpoint="0"
-      @click:row="clickRow"
-    >
-      <template
-        v-for="(_, name) in slots"
-        #[name]="slotData"
-      >
-        <!-- @vue-expect-error type of name is any here -->
-        <slot
-          v-if="name !== 'default'"
-          :name="name"
-          v-bind="slotData ?? {}"
-        />
-      </template>
-      <template #[`item.contextMenu`]="{ item }">
-        <v-menu
-          bottom
-          right
-          @update:model-value="onContextMenu(item)"
-        >
-          <template #activator="{ props: activatorProps }">
-            <v-btn
-              variant="text"
-              icon="mdi-dots-vertical"
-              v-bind="activatorProps"
-            />
-          </template>
-          <slot
-            name="contextMenu"
-            v-bind="{ item }"
+          <v-btn
+            icon="mdi-refresh"
+            variant="text"
+            size="small"
+            density="comfortable"
+            :loading="status === 'pending' && showLoader"
+            title="Refresh"
+            @click="refreshItems()"
           />
-        </v-menu>
-      </template>
-    </v-data-table-server>
+        </div>
+      </div>
+
+      <v-expand-transition>
+        <div
+          v-if="showFilters"
+          class="px-4 py-3 border-b bg-surface-light"
+        >
+          <slot name="filters" />
+        </div>
+      </v-expand-transition>
+
+      <v-data-table-server
+        v-model="selected"
+        v-model:page="page"
+        v-model:items-per-page="itemsPerPage"
+        v-model:sort-by="internalSortBy"
+        :headers="modifiedHeaders"
+        :items="data.items"
+        :items-length="data.total"
+        show-select
+        must-sort
+        item-value="_id"
+        :loading="status === 'pending' && showLoader"
+        :mobile-breakpoint="0"
+        class="vaem-data-table"
+        @click:row="clickRow"
+      >
+        <template
+          v-for="(_, name) in slots"
+          #[name]="slotData"
+        >
+          <!-- @vue-expect-error type of name is any here -->
+          <slot
+            v-if="name !== 'default'"
+            :name="name"
+            v-bind="slotData ?? {}"
+          />
+        </template>
+        <template #[`item.contextMenu`]="{ item }">
+          <v-menu
+            location="bottom end"
+            @update:model-value="onContextMenu(item)"
+          >
+            <template #activator="{ props: activatorProps }">
+              <v-btn
+                variant="text"
+                icon="mdi-dots-vertical"
+                size="small"
+                density="comfortable"
+                v-bind="activatorProps"
+                @click.stop
+              />
+            </template>
+            <slot
+              name="contextMenu"
+              v-bind="{ item }"
+            />
+          </v-menu>
+        </template>
+      </v-data-table-server>
+    </v-card>
   </div>
 </template>

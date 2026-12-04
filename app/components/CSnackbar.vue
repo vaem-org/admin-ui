@@ -29,16 +29,17 @@ const { xs } = useDisplay()
     :color="store.type"
     :timeout="store.timeout"
     :multi-line="xs"
-    :top="!xs"
+    :location="xs ? 'bottom' : 'top'"
     :width="xs ? 'calc(100% - 24px)' : undefined"
-    app
+    rounded="lg"
   >
     {{ store.message }}
     <template #actions>
       <v-btn
         icon="mdi-close"
-        small
-        title="Sluiten"
+        size="small"
+        variant="text"
+        title="Close"
         @click="store.visible = false"
       />
     </template>

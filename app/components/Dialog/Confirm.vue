@@ -66,15 +66,17 @@ function cancel() {
           <v-spacer />
           <v-btn
             type="button"
+            variant="text"
             @click="cancel"
           >
-            No
+            Cancel
           </v-btn>
           <v-btn
             type="submit"
             color="primary"
+            variant="flat"
           >
-            Yes
+            Confirm
           </v-btn>
         </v-card-actions>
       </v-form>

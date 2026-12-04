@@ -27,7 +27,6 @@ const emit = defineEmits<{
   saved: []
 }>()
 
-const { xs } = useDisplay()
 const route = useRoute()
 const api = useAPI()
 const sign = useSign()
@@ -196,114 +195,174 @@ async function updateThumbnail() {
 </script>
 
 <template>
-  <v-card v-if="item">
-    <v-toolbar
-      v-if="xs"
-      dark
-      color="primary"
-      class="mb-3"
-    >
+  <div
+    v-if="item"
+    class="d-flex flex-column fill-height"
+  >
+    <div class="d-flex align-center justify-space-between ga-2 px-5 py-4 border-b flex-shrink-0">
+      <div class="overflow-hidden">
+        <div class="text-subtitle-1 font-weight-semibold text-truncate">
+          {{ item.title || 'Untitled asset' }}
+        </div>
+        <div class="d-flex align-center ga-2 mt-1">
+          <v-chip
+            size="x-small"
+            variant="tonal"
+            :color="item.state === 'verified' ? 'success' : 'info'"
+            class="text-capitalize"
+          >
+            {{ item.state }}
+          </v-chip>
+          <span class="text-caption text-medium-emphasis tabular-nums text-truncate">
+            {{ item._id }}
+          </span>
+        </div>
+      </div>
       <v-btn
         icon="mdi-close"
-        size="large"
+        variant="text"
+        size="small"
+        title="Close inspector"
         @click="emit('close')"
       />
-      <v-toolbar-title>{{ item.title }}</v-toolbar-title>
-    </v-toolbar>
-    <v-card-title
-      v-else
-    >
-      <span>{{ item.title ?? '&nbsp;' }}</span>
-    </v-card-title>
-    <v-card-text
-      :class="{ 'cursor-pointer': showPlayer }"
-      @click="playerDialog = true"
-    >
-      <v-responsive
-        :aspect-ratio="16/9"
-        class="position-relative"
-      >
-        <v-img
-          v-if="showPlayer"
-          :src="thumbnail"
-          :aspect-ratio="16/9"
-        />
-        <v-btn
-          v-if="showPlayer"
-          icon="mdi-play"
-          class="center position-absolute"
-        />
-      </v-responsive>
-    </v-card-text>
+    </div>
+
     <v-form
       validate-on="lazy submit"
+      class="d-flex flex-column flex-grow-1 overflow-hidden"
       @submit.prevent="submit"
     >
-      <v-card-text>
-        <v-switch
-          v-model="item.public"
-          label="Public"
-        />
-        <v-text-field
-          v-model="item.title"
-          label="Title"
-        />
-        <v-combobox
-          v-model="item.labels"
-          v-model:search-input="labelsInput"
-          label="Labels"
-          tags
-          chips
-          deletable-chips
-          :items="labels"
-          multiple
-          autocomplete="off"
-          @change="labelsInput=''"
-        />
+      <div class="flex-grow-1 overflow-y-auto px-5 py-4 d-flex flex-column ga-5">
+        <div
+          class="preview-frame rounded-lg overflow-hidden position-relative bg-surface-light border"
+          :class="{ 'cursor-pointer': showPlayer }"
+          @click="showPlayer && (playerDialog = true)"
+        >
+          <v-responsive :aspect-ratio="16/9">
+            <v-img
+              v-if="showPlayer"
+              :src="thumbnail"
+              :aspect-ratio="16/9"
+              cover
+            />
+            <div
+              v-else
+              class="d-flex flex-column align-center justify-center fill-height text-medium-emphasis ga-2"
+            >
+              <v-icon
+                icon="mdi-video-off-outline"
+                size="32"
+              />
+              <span class="text-caption">Preview available once verified</span>
+            </div>
+            <div
+              v-if="showPlayer"
+              class="preview-scrim d-flex align-center justify-center"
+            >
+              <v-btn
+                icon="mdi-play"
+                size="large"
+                class="play-button"
+                variant="flat"
+              />
+            </div>
+          </v-responsive>
+        </div>
+
+        <div class="d-flex flex-column ga-3">
+          <div class="d-flex align-center justify-space-between px-3 py-2 rounded-lg bg-surface-light border">
+            <div>
+              <div class="text-body-2 font-weight-medium">
+                Public visibility
+              </div>
+              <div class="text-caption text-medium-emphasis">
+                Allow embedding and public playback
+              </div>
+            </div>
+            <v-switch
+              v-model="item.public"
+              hide-details
+            />
+          </div>
+
+          <v-text-field
+            v-model="item.title"
+            label="Title"
+            hide-details="auto"
+          />
+
+          <v-combobox
+            v-model="item.labels"
+            v-model:search="labelsInput"
+            label="Labels"
+            chips
+            closable-chips
+            :items="labels"
+            multiple
+            autocomplete="off"
+            hide-details="auto"
+            @change="labelsInput=''"
+          />
+        </div>
+
+        <v-divider />
+
         <div>
-          <h3>
-            Subtitles
+          <div class="d-flex align-center justify-space-between mb-3">
+            <div class="text-subtitle-2 font-weight-semibold">
+              Subtitles
+            </div>
             <v-btn
-              icon="mdi-plus"
-              size="small"
+              size="x-small"
+              variant="tonal"
               color="primary"
-              variant="plain"
+              prepend-icon="mdi-plus"
               :disabled="availableLanguages.length === 0 || !['processed', 'verified'].includes(item.state)"
               @click="showAddSubtitle = true"
-            />
-          </h3>
-          <div
-            v-for="language of Object.keys(item.subtitles || {})"
-            :key="language"
-          >
-            <button
-              v-if="item.subtitles[language]"
-              type="button"
-              class="link primary--text"
-              @click="downloadSubtitle(language)"
             >
-              {{ language.toUpperCase() }}
-            </button>
-            <span v-else>{{ language.toUpperCase() }}</span>
-            <v-btn
-              icon
-              @click="removeSubtitle(language)"
-            >
-              <v-icon>mdi-delete</v-icon>
+              Add
             </v-btn>
           </div>
+
+          <div
+            v-if="Object.keys(item.subtitles || {}).length > 0"
+            class="d-flex flex-wrap ga-2"
+          >
+            <v-chip
+              v-for="language of Object.keys(item.subtitles || {})"
+              :key="language"
+              variant="tonal"
+              color="primary"
+              closable
+              :prepend-icon="item.subtitles[language] ? 'mdi-download-outline' : 'mdi-subtitles-outline'"
+              class="text-uppercase font-weight-medium"
+              @click="item.subtitles[language] && downloadSubtitle(language)"
+              @click:close="removeSubtitle(language)"
+            >
+              {{ language }}
+            </v-chip>
+          </div>
+          <div
+            v-else
+            class="text-caption text-medium-emphasis"
+          >
+            No subtitles attached yet.
+          </div>
         </div>
+
         <v-alert
           v-model="error"
-          dismissible
+          closable
           type="error"
+          variant="tonal"
         >
           {{ errorMessage }}
         </v-alert>
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
+      </div>
+
+      <div class="d-flex align-center justify-end ga-2 px-5 py-3 border-t flex-shrink-0">
         <v-btn
+          variant="text"
           :disabled="uploading || !changed"
           @click="cancel"
         >
@@ -312,21 +371,32 @@ async function updateThumbnail() {
         <v-btn
           type="submit"
           color="primary"
+          variant="flat"
           :loading="uploading"
           :disabled="!changed"
         >
-          Save
+          Save changes
         </v-btn>
-      </v-card-actions>
+      </div>
     </v-form>
+
     <v-dialog
       v-model="showAddSubtitle"
-      width="500px"
+      width="480"
     >
       <v-card>
-        <v-card-title>Add subtitle</v-card-title>
+        <v-card-title class="d-flex align-center justify-space-between">
+          <span>Add subtitle</span>
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            @click="showAddSubtitle = false"
+          />
+        </v-card-title>
+        <v-divider />
         <v-form @submit.prevent="addSubtitle">
-          <v-card-text>
+          <v-card-text class="d-flex flex-column ga-3">
             <v-select
               v-model="subtitle.language"
               label="Language"
@@ -335,37 +405,61 @@ async function updateThumbnail() {
             />
             <v-file-input
               v-model="subtitle.file"
-              label="File"
+              label="Subtitle file"
               accept=".890,.stl,.pac,.srt,.vtt"
+              prepend-icon=""
+              prepend-inner-icon="mdi-paperclip"
             />
           </v-card-text>
           <v-card-actions>
             <v-spacer />
-            <v-btn type="submit">
+            <v-btn
+              variant="text"
+              @click="showAddSubtitle = false"
+            >
+              Cancel
+            </v-btn>
+            <v-btn
+              type="submit"
+              color="primary"
+              variant="flat"
+            >
               Add
             </v-btn>
           </v-card-actions>
         </v-form>
       </v-card>
     </v-dialog>
+
     <dialog-player
       v-model="playerDialog"
       :asset-id="item?._id"
     />
-  </v-card>
+  </div>
 </template>
 
 <style scoped>
-.center {
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  text-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
+.preview-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.42) 100%);
+  transition: background 180ms ease;
 }
 
-.link {
-  appearance: none;
-  border: none;
-  text-decoration: underline;
+.preview-frame:hover .preview-scrim {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.52) 100%);
+}
+
+.play-button {
+  background: rgba(15, 23, 42, 0.65) !important;
+  color: white !important;
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.preview-frame:hover .play-button {
+  transform: scale(1.08);
+  background: rgba(99, 102, 241, 0.9) !important;
 }
 </style>

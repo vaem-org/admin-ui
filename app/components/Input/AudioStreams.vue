@@ -77,10 +77,10 @@ async function loadStreams() {
     v-model="model"
     :label="label"
     :items="audioStreams"
-    item-text="text"
+    item-title="title"
     item-value="index"
     chips
-    deletable-chips
+    closable-chips
     multiple
     :loading="loading"
   />

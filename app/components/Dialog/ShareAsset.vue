@@ -83,15 +83,22 @@ watch(copied, (value) => {
     width="600"
   >
     <v-card>
-      <v-card-title>
-        <span>Share <em>{{ item.title }}</em></span>
+      <v-card-title class="d-flex align-center justify-space-between">
+        <span class="text-truncate">Share <em>{{ item.title }}</em></span>
+        <v-btn
+          icon="mdi-close"
+          variant="text"
+          size="small"
+          @click="model = false"
+        />
       </v-card-title>
+      <v-divider />
       <v-form
         v-if="!shareUrl"
         v-model="formValid"
         @submit.prevent="submit"
       >
-        <v-card-text>
+        <v-card-text class="d-flex flex-column ga-3">
           <v-text-field
             v-model="password"
             label="Choose a password"
@@ -108,36 +115,48 @@ watch(copied, (value) => {
         <v-card-actions>
           <v-spacer />
           <v-btn
+            variant="text"
+            @click="model = false"
+          >
+            Cancel
+          </v-btn>
+          <v-btn
             type="submit"
+            color="primary"
+            variant="flat"
             :disabled="!formValid"
           >
-            Share
+            Create share link
           </v-btn>
         </v-card-actions>
       </v-form>
       <div v-else>
         <v-card-text>
-          <div class="d-flex align-center">
+          <div class="d-flex align-center ga-2">
             <v-text-field
               v-model="shareUrl"
-              label="URL"
+              label="Share URL"
               readonly
-              disabled
-              filled
               hide-details
-              dense
             />
             <v-btn
               icon="mdi-content-copy"
-              class="ml-2"
+              variant="tonal"
+              color="primary"
+              size="small"
+              title="Copy URL"
               @click="copy(shareUrl)"
             />
           </div>
         </v-card-text>
         <v-card-actions>
           <v-spacer />
-          <v-btn @click="model = false">
-            Close
+          <v-btn
+            variant="flat"
+            color="primary"
+            @click="model = false"
+          >
+            Done
           </v-btn>
         </v-card-actions>
       </div>
