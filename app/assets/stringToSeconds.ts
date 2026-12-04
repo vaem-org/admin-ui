@@ -17,7 +17,7 @@
  */
 
 export function stringToSeconds(value: string): number {
-  let multiplier = 1
+  let multiplier = value.startsWith('-') ? -1 : 1
   let result = 0
   for (const segment of (value.match(/\d{2}(\.\d+)?/g) ?? []).filter(Boolean).reverse()) {
     result = result + parseFloat(segment) * multiplier

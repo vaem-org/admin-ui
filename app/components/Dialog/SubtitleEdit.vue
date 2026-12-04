@@ -57,7 +57,7 @@ const language = ref<string | undefined>(languages[0])
 const assetId = ref<string | null>(props.asset?._id ?? null)
 const stream = ref<StreamInfo>()
 const cues = ref<Cue[]>([])
-const delay = ref<number>(0)
+const delay = ref<string>('')
 const factor = ref<number>(1)
 const sourceFramerate = ref<number>(25)
 const destinationFramerate = ref<number>(25)
@@ -104,7 +104,7 @@ const cueHeaders: DataTableHeader[] = [
 ]
 
 const modifiedCues = computed(() => {
-  let _delay = delay.value
+  let _delay = stringToSeconds(delay.value)
   if (Number.isNaN(_delay)) {
     _delay = 0
   }
@@ -176,7 +176,7 @@ watch(model, (value) => {
     return
   }
 
-  delay.value = 0
+  delay.value = ''
   speedAdjustment.value = undefined
   factor.value = 1
   sourceFramerate.value = 25
@@ -211,10 +211,10 @@ watch(availableLanguages, (languages) => {
 })
 
 watch(delay, () => {
-  return updateSubtitle()
+  // return updateSubtitle()
 })
 
-watchDebounced(modifiedCues, () => {
+watchDebounced([modifiedCues, deleteLines], () => {
   updateWebVtt()
 }, {
   debounce: 500,
@@ -343,14 +343,23 @@ const rows = computed<{
   }
 }))
 
-function getRowProps({ item }: {
+function getRowProps({
+  item,
+  index,
+}: {
   item: {
     cue: Cue
     active: boolean
   }
+  index: number
 }) {
   return {
-    class: item.active ? 'active-row' : undefined,
+    class: [
+      item.active ? 'active-row' : undefined,
+      deleteLines.value.includes(index) ? 'deleted' : undefined,
+    ]
+      .filter(Boolean)
+      .join(','),
   }
 }
 </script>
@@ -393,107 +402,108 @@ function getRowProps({ item }: {
           <v-row>
             <v-col>
               <div
-                class="flex-grow-1 overflow-y-auto overflow-x-hidden height d-flex flex-column ga-3 pr-1"
+                class="overflow-y-auto overflow-x-hidden height pt-2 pr-1"
               >
-                <v-select
-                  v-if="availableLanguages.length > 1"
-                  v-model="language"
-                  :items="availableLanguages"
-                  label="Language"
-                  autofocus
-                />
-                <input-asset
-                  v-if="!asset"
-                  v-model="assetId"
-                  label="Asset"
-                  :rules="[(v: string) => !!v || 'Please select an asset']"
-                />
-                <v-responsive
-                  :aspect-ratio="16/9"
-                  class="rounded-lg overflow-hidden bg-black flex-shrink-0"
-                >
-                  <vaem-player
-                    v-if="stream && model"
-                    ref="video"
-                    :src="stream.stream"
-                    :text-tracks="textTracks"
+                <div class="d-flex flex-column ga-3">
+                  <v-select
+                    v-if="availableLanguages.length > 1"
+                    v-model="language"
+                    :items="availableLanguages"
+                    label="Language"
+                    autofocus
+                  />
+                  <input-asset
+                    v-if="!asset"
+                    v-model="assetId"
+                    label="Asset"
+                    :rules="[(v: string) => !!v || 'Please select an asset']"
+                  />
+                  <v-responsive
                     :aspect-ratio="16/9"
-                    @timeupdate="onTimeUpdate"
+                    class="rounded-lg overflow-hidden bg-black flex-shrink-0 mb-3"
+                  >
+                    <vaem-player
+                      v-if="stream && model"
+                      ref="video"
+                      :src="stream.stream"
+                      :text-tracks="textTracks"
+                      :aspect-ratio="16/9"
+                      @timeupdate="onTimeUpdate"
+                    />
+                  </v-responsive>
+                  <v-select
+                    v-model="speedAdjustment"
+                    label="Speed adjustment"
+                    :items="speedAdjustmentItems"
                   />
-                </v-responsive>
-                <v-select
-                  v-model="speedAdjustment"
-                  label="Speed adjustment"
-                  :items="speedAdjustmentItems"
-                />
-                <v-slide-y-transition>
-                  <v-number-input
-                    v-if="speedAdjustment !== 'manual'"
-                    v-model="delay"
-                    label="Delay (s)"
-                    type="number"
-                    :precision="null"
-                  />
-                </v-slide-y-transition>
-                <v-slide-y-transition>
-                  <v-number-input
-                    v-if="speedAdjustment === 'factor'"
-                    v-model="factor"
-                    type="number"
-                    label="Factor"
-                    :precision="null"
-                  />
-                  <v-row v-else-if="speedAdjustment === 'framerate'">
-                    <v-col>
-                      <v-select
-                        v-model="sourceFramerate"
-                        :items="frameRates"
-                        label="Source"
-                      />
-                    </v-col>
-                    <v-col>
-                      <v-select
-                        v-model="destinationFramerate"
-                        :items="frameRates"
-                        label="Destination"
-                      />
-                    </v-col>
-                  </v-row>
-                  <div v-else-if="speedAdjustment === 'manual'">
-                    <v-row
-                      v-for="(item, index) of manual"
-                      :key="`manual${index}`"
-                    >
+                  <v-slide-y-transition>
+                    <input-time
+                      v-if="speedAdjustment !== 'manual'"
+                      v-model="delay"
+                      label="Delay"
+                      allow-negative
+                    />
+                  </v-slide-y-transition>
+                  <v-slide-y-transition>
+                    <v-number-input
+                      v-if="speedAdjustment === 'factor'"
+                      v-model="factor"
+                      type="number"
+                      label="Factor"
+                      :precision="null"
+                    />
+                    <v-row v-else-if="speedAdjustment === 'framerate'">
                       <v-col>
-                        <v-text-field
-                          v-model="item.index"
-                          type="number"
-                          :label="`Index ${1 + index}`"
-                          persistent-hint
-                          :hint="cues[item.index] && cues[item.index]?.text"
+                        <v-select
+                          v-model="sourceFramerate"
+                          :items="frameRates"
+                          label="Source"
                         />
                       </v-col>
                       <v-col>
-                        <input-time
-                          v-model="item.destination"
-                          label="Time"
+                        <v-select
+                          v-model="destinationFramerate"
+                          :items="frameRates"
+                          label="Destination"
                         />
                       </v-col>
                     </v-row>
-                  </div>
-                </v-slide-y-transition>
+                    <div v-else-if="speedAdjustment === 'manual'">
+                      <v-row
+                        v-for="(item, index) of manual"
+                        :key="`manual${index}`"
+                      >
+                        <v-col>
+                          <v-text-field
+                            v-model="item.index"
+                            type="number"
+                            :label="`Index ${1 + index}`"
+                            persistent-hint
+                            :hint="cues[item.index] && cues[item.index]?.text"
+                          />
+                        </v-col>
+                        <v-col>
+                          <input-time
+                            v-model="item.destination"
+                            label="Time"
+                          />
+                        </v-col>
+                      </v-row>
+                    </div>
+                  </v-slide-y-transition>
+                </div>
               </div>
             </v-col>
             <v-col class="d-flex flex-column">
               <div
-                class="flex-grow-1 overflow-y-auto height rounded-lg border"
+                class="flex-grow-1 overflow-hidden height rounded-lg border d-flex flex-column"
               >
                 <v-data-table-virtual
                   ref="table"
                   :headers="cueHeaders"
                   :items="rows"
-                  class="cues vaem-data-table"
-                  height="600"
+                  class="cues vaem-data-table h-100"
+                  height="100%"
                   fixed-header
                   :row-props="getRowProps"
                   @click:row="navigate"
@@ -558,6 +568,14 @@ function getRowProps({ item }: {
   height: 76vh;
 }
 
+.cues {
+  min-height: 0;
+}
+
+.cues :deep(thead th) {
+  background: rgb(var(--v-theme-surface-light)) !important;
+}
+
 .actions {
   opacity: 0;
   transition: opacity 0.2s;
@@ -567,10 +585,11 @@ tr:hover .actions {
   opacity: 1;
 }
 
-tr.deleted td,
-tr.deleted th {
+:deep(tr.deleted td),
+:deep(tr.deleted th) {
   text-decoration: line-through;
 }
+
 :deep(.active-row) {
   background-color: #e8f5e920 !important;
 }
