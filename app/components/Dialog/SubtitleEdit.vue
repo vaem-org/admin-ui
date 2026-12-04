@@ -53,6 +53,7 @@ const { xs } = useDisplay()
 
 const videoRef = useTemplateRef<InstanceType<typeof VaemPlayer>>('video')
 const tableRef = useTemplateRef('table')
+const cuesContainerRef = useTemplateRef<HTMLElement>('cuesContainer')
 const language = ref<string | undefined>(languages[0])
 const assetId = ref<string | null>(props.asset?._id ?? null)
 const stream = ref<StreamInfo>()
@@ -96,6 +97,14 @@ const manual = ref<[ManualItem, ManualItem]>([
 ])
 
 const webVtt = ref('')
+const HIGHLIGHT_MATCH = 'subtitle-search-match'
+const HIGHLIGHT_CURRENT = 'subtitle-search-current'
+const supportsCustomHighlight = typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight !== 'undefined'
+
+const search = ref<string | null>('')
+const normalizedSearch = computed(() => (search.value ?? '').trim().toLowerCase())
+const activeMatchPosition = ref(0)
+
 const cueHeaders: DataTableHeader[] = [
   { title: 'Start', value: 'cue.startTime' },
   { title: 'End', value: 'cue.endTime' },
@@ -173,6 +182,7 @@ const availableLanguages = computed(() => {
 
 watch(model, (value) => {
   if (!value) {
+    clearHighlights()
     return
   }
 
@@ -181,6 +191,8 @@ watch(model, (value) => {
   factor.value = 1
   sourceFramerate.value = 25
   destinationFramerate.value = 25
+  search.value = ''
+  activeMatchPosition.value = 0
   updateSubtitle()
 }, {
   immediate: true,
@@ -314,6 +326,196 @@ function updateWebVtt() {
   )
 }
 
+const matchingIndices = computed<number[]>(() => {
+  const query = normalizedSearch.value
+  if (!query) {
+    return []
+  }
+
+  const indices: number[] = []
+  modifiedCues.value.forEach((cue, index) => {
+    if ((cue.text ?? '').toLowerCase().includes(query)) {
+      indices.push(index)
+    }
+  })
+  return indices
+})
+
+const matchingIndexSet = computed(() => new Set(matchingIndices.value))
+
+const currentMatchRowIndex = computed<number | undefined>(() => {
+  return matchingIndices.value[activeMatchPosition.value]
+})
+
+function scrollToCurrentMatch() {
+  const rowIndex = currentMatchRowIndex.value
+  if (rowIndex === undefined) {
+    return
+  }
+
+  tableRef.value?.scrollToIndex(rowIndex, 'center')
+}
+
+function nextMatch() {
+  if (matchingIndices.value.length === 0) {
+    return
+  }
+
+  activeMatchPosition.value = (activeMatchPosition.value + 1) % matchingIndices.value.length
+  scrollToCurrentMatch()
+}
+
+function previousMatch() {
+  if (matchingIndices.value.length === 0) {
+    return
+  }
+
+  activeMatchPosition.value = (activeMatchPosition.value - 1 + matchingIndices.value.length) % matchingIndices.value.length
+  scrollToCurrentMatch()
+}
+
+function onSearchKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Enter') {
+    return
+  }
+
+  event.preventDefault()
+  if (event.shiftKey) {
+    previousMatch()
+  }
+  else {
+    nextMatch()
+  }
+}
+
+function clearHighlights() {
+  if (!supportsCustomHighlight) {
+    return
+  }
+
+  CSS.highlights.delete(HIGHLIGHT_MATCH)
+  CSS.highlights.delete(HIGHLIGHT_CURRENT)
+}
+
+function updateHighlights() {
+  if (!supportsCustomHighlight) {
+    return
+  }
+
+  clearHighlights()
+
+  const query = normalizedSearch.value
+  const container = cuesContainerRef.value
+  if (!query || !container || !model.value) {
+    return
+  }
+
+  const matchRanges: Range[] = []
+  const currentRanges: Range[] = []
+  const currentRow = currentMatchRowIndex.value
+
+  const cueElements = container.querySelectorAll<HTMLElement>('.cue-text')
+  for (const el of cueElements) {
+    const cueIndex = Number(el.dataset.cueIndex)
+    const isCurrent = currentRow !== undefined && cueIndex === currentRow
+
+    const treeWalker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let currentNode = treeWalker.nextNode()
+    while (currentNode) {
+      const text = currentNode.textContent ?? ''
+      const lowerText = text.toLowerCase()
+      let pos = lowerText.indexOf(query)
+
+      while (pos !== -1) {
+        const range = new Range()
+        range.setStart(currentNode, pos)
+        range.setEnd(currentNode, pos + query.length)
+        if (isCurrent) {
+          currentRanges.push(range)
+        }
+        else {
+          matchRanges.push(range)
+        }
+        pos = lowerText.indexOf(query, pos + query.length)
+      }
+
+      currentNode = treeWalker.nextNode()
+    }
+  }
+
+  if (matchRanges.length > 0) {
+    const matchHighlight = new Highlight(...matchRanges)
+    matchHighlight.priority = 0
+    CSS.highlights.set(HIGHLIGHT_MATCH, matchHighlight)
+  }
+
+  if (currentRanges.length > 0) {
+    const currentHighlight = new Highlight(...currentRanges)
+    currentHighlight.priority = 1
+    CSS.highlights.set(HIGHLIGHT_CURRENT, currentHighlight)
+  }
+}
+
+function getHighlightedParts(text: string): { text: string, match: boolean }[] {
+  const query = normalizedSearch.value
+  if (!query) {
+    return [{ text, match: false }]
+  }
+
+  const parts: { text: string, match: boolean }[] = []
+  const lowerText = text.toLowerCase()
+  let lastIndex = 0
+  let pos = lowerText.indexOf(query)
+
+  while (pos !== -1) {
+    if (pos > lastIndex) {
+      parts.push({ text: text.slice(lastIndex, pos), match: false })
+    }
+    parts.push({ text: text.slice(pos, pos + query.length), match: true })
+    lastIndex = pos + query.length
+    pos = lowerText.indexOf(query, lastIndex)
+  }
+
+  if (lastIndex < text.length) {
+    parts.push({ text: text.slice(lastIndex), match: false })
+  }
+
+  return parts
+}
+
+watch(normalizedSearch, (query) => {
+  activeMatchPosition.value = 0
+  if (query && matchingIndices.value.length > 0) {
+    scrollToCurrentMatch()
+  }
+  nextTick(updateHighlights)
+})
+
+watch(matchingIndices, (indices) => {
+  if (indices.length === 0 || activeMatchPosition.value >= indices.length) {
+    activeMatchPosition.value = 0
+  }
+  nextTick(updateHighlights)
+})
+
+watch(currentMatchRowIndex, () => {
+  nextTick(updateHighlights)
+})
+
+useMutationObserver(cuesContainerRef, () => {
+  if (normalizedSearch.value) {
+    updateHighlights()
+  }
+}, {
+  childList: true,
+  subtree: true,
+  characterData: true,
+})
+
+onBeforeUnmount(() => {
+  clearHighlights()
+})
+
 const currentIndex = ref<number>()
 function onTimeUpdate(time: number) {
   if (!videoRef.value || !tableRef.value) {
@@ -335,11 +537,17 @@ function onTimeUpdate(time: number) {
 
 const rows = computed<{
   cue: Cue
+  index: number
   active: boolean
+  isMatch: boolean
+  isCurrentMatch: boolean
 }[]>(() => modifiedCues.value.map((cue, index) => {
   return {
     cue,
+    index,
     active: index === currentIndex.value,
+    isMatch: matchingIndexSet.value.has(index),
+    isCurrentMatch: index === currentMatchRowIndex.value,
   }
 }))
 
@@ -349,17 +557,22 @@ function getRowProps({
 }: {
   item: {
     cue: Cue
+    index: number
     active: boolean
+    isMatch: boolean
+    isCurrentMatch: boolean
   }
   index: number
 }) {
   return {
     class: [
       item.active ? 'active-row' : undefined,
+      item.isMatch ? 'search-match-row' : undefined,
+      item.isCurrentMatch ? 'search-current-row' : undefined,
       deleteLines.value.includes(index) ? 'deleted' : undefined,
     ]
       .filter(Boolean)
-      .join(','),
+      .join(' '),
   }
 }
 </script>
@@ -498,42 +711,110 @@ function getRowProps({
               <div
                 class="flex-grow-1 overflow-hidden height rounded-lg border d-flex flex-column"
               >
-                <v-data-table-virtual
-                  ref="table"
-                  :headers="cueHeaders"
-                  :items="rows"
-                  class="cues vaem-data-table h-100"
-                  height="100%"
-                  fixed-header
-                  :row-props="getRowProps"
-                  @click:row="navigate"
+                <div class="d-flex align-center ga-1 pa-2 border-b bg-surface-light">
+                  <v-text-field
+                    v-model="search"
+                    prepend-inner-icon="mdi-magnify"
+                    placeholder="Search subtitles…"
+                    clearable
+                    hide-details
+                    class="flex-grow-1"
+                    @keydown="onSearchKeydown"
+                  />
+                  <span
+                    v-if="normalizedSearch"
+                    class="text-caption text-medium-emphasis tabular-nums px-2 text-no-wrap"
+                    aria-live="polite"
+                  >
+                    {{ matchingIndices.length > 0 ? `${activeMatchPosition + 1} / ${matchingIndices.length}` : '0 / 0' }}
+                  </span>
+                  <v-btn
+                    type="button"
+                    icon="mdi-chevron-up"
+                    variant="text"
+                    size="small"
+                    density="comfortable"
+                    :disabled="matchingIndices.length === 0"
+                    title="Previous match (Shift+Enter)"
+                    aria-label="Previous match"
+                    @click="previousMatch"
+                  />
+                  <v-btn
+                    type="button"
+                    icon="mdi-chevron-down"
+                    variant="text"
+                    size="small"
+                    density="comfortable"
+                    :disabled="matchingIndices.length === 0"
+                    title="Next match (Enter)"
+                    aria-label="Next match"
+                    @click="nextMatch"
+                  />
+                </div>
+                <div
+                  ref="cuesContainer"
+                  class="flex-grow-1 overflow-hidden"
+                  style="min-height: 0;"
                 >
-                  <template #[`item.cue.startTime`]="{ item }">
-                    <span class="tabular-nums">{{ secondsToString(item.cue.startTime) }}</span>
-                  </template>
-                  <template #[`item.cue.endTime`]="{ item }">
-                    <span class="tabular-nums">{{ secondsToString(item.cue.endTime) }}</span>
-                  </template>
-                  <template #[`item.actions`]="{ index }">
-                    <div class="actions">
-                      <v-btn
-                        v-if="!deleteLines.includes(index)"
-                        icon="mdi-delete-outline"
-                        variant="text"
-                        size="small"
-                        color="error"
-                        @click.stop.prevent="deleteLine(index)"
-                      />
-                      <v-btn
+                  <v-data-table-virtual
+                    ref="table"
+                    :headers="cueHeaders"
+                    :items="rows"
+                    class="cues vaem-data-table h-100"
+                    height="100%"
+                    fixed-header
+                    :row-props="getRowProps"
+                    @click:row="navigate"
+                  >
+                    <template #[`item.cue.startTime`]="{ item }">
+                      <span class="tabular-nums">{{ secondsToString(item.cue.startTime) }}</span>
+                    </template>
+                    <template #[`item.cue.endTime`]="{ item }">
+                      <span class="tabular-nums">{{ secondsToString(item.cue.endTime) }}</span>
+                    </template>
+                    <template #[`item.cue.text`]="{ item }">
+                      <span
+                        v-if="supportsCustomHighlight"
+                        class="cue-text"
+                        :data-cue-index="item.index"
+                      >{{ item.cue.text }}</span>
+                      <span
                         v-else
-                        icon="mdi-undo"
-                        variant="text"
-                        size="small"
-                        @click.stop.prevent="undeleteLine(index)"
-                      />
-                    </div>
-                  </template>
-                </v-data-table-virtual>
+                        class="cue-text"
+                      >
+                        <template
+                          v-for="(part, partIndex) in getHighlightedParts(item.cue.text)"
+                          :key="partIndex"
+                        >
+                          <mark
+                            v-if="part.match"
+                            :class="['cue-search-mark', { 'cue-search-mark--current': item.isCurrentMatch }]"
+                          >{{ part.text }}</mark>
+                          <template v-else>{{ part.text }}</template>
+                        </template>
+                      </span>
+                    </template>
+                    <template #[`item.actions`]="{ index }">
+                      <div class="actions">
+                        <v-btn
+                          v-if="!deleteLines.includes(index)"
+                          icon="mdi-delete-outline"
+                          variant="text"
+                          size="small"
+                          color="error"
+                          @click.stop.prevent="deleteLine(index)"
+                        />
+                        <v-btn
+                          v-else
+                          icon="mdi-undo"
+                          variant="text"
+                          size="small"
+                          @click.stop.prevent="undeleteLine(index)"
+                        />
+                      </div>
+                    </template>
+                  </v-data-table-virtual>
+                </div>
               </div>
             </v-col>
           </v-row>
@@ -592,5 +873,40 @@ tr:hover .actions {
 
 :deep(.active-row) {
   background-color: #e8f5e920 !important;
+}
+
+:deep(.search-match-row) {
+  background-color: rgba(253, 224, 71, 0.08) !important;
+}
+
+:deep(.search-current-row) {
+  background-color: rgba(251, 146, 60, 0.16) !important;
+}
+
+.cue-search-mark {
+  background-color: #fde047;
+  color: #0f172a;
+  text-decoration: underline;
+  border-radius: 2px;
+}
+
+.cue-search-mark--current {
+  background-color: #fb923c;
+  color: #0f172a;
+  text-decoration: underline;
+}
+</style>
+
+<style>
+::highlight(subtitle-search-match) {
+  background-color: #fde047;
+  color: #0f172a;
+  text-decoration: underline;
+}
+
+::highlight(subtitle-search-current) {
+  background-color: #fb923c;
+  color: #0f172a;
+  text-decoration: underline;
 }
 </style>
