@@ -64,6 +64,11 @@ const items: {
     icon: 'mdi-cloud-upload-outline',
     to: '/uploads',
   },
+  {
+    title: 'Downloads',
+    icon: 'mdi-cloud-download-outline',
+    to: '/downloads',
+  },
 ]
 </script>
 
