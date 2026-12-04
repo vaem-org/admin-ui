@@ -61,9 +61,9 @@ const items: {
     to: '/assets',
   },
   {
-    title: 'Uploads',
-    icon: 'mdi-cloud-upload-outline',
-    to: '/uploads',
+    title: 'Source',
+    icon: 'mdi-folder-outline',
+    to: '/source',
   },
   ...config.public.showDownloads
     ? [

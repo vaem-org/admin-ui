@@ -450,7 +450,7 @@ function preview(item: FileItem) {
         ref="items"
         v-model="selected"
         url="files"
-        title="Uploads"
+        title="Source"
         subtitle="Drop or select video and subtitle files to encode or assign to assets."
         :headers="headers"
         default-sort="-updatedAt"
