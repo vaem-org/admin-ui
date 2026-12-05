@@ -32,11 +32,14 @@ const api = useAPI()
 const snackbarStore = useSnackbarStore()
 const confirm = useConfirm()
 const sign = useSign()
-const config = useRuntimeConfig().public
-const authStore = useAuthStore()
 
 const selected = ref<FileItem[]>([])
 const itemsRef = useTemplateRef<ComponentExposed<typeof CItemList<FileItem>>>('items')
+
+const uploadDialog = ref(false)
+const uploadQueue = useUploadQueue({
+  onRefresh: () => itemsRef.value?.refresh?.(),
+})
 
 const headers: DataTableHeader[] = [
   {
@@ -66,21 +69,11 @@ const headers: DataTableHeader[] = [
   },
 ]
 
-const resume = ref(false)
-
 const onlyVideo = computed(() => selected.value.every(file => file.type === 'video'))
 const allReady = computed(() => selected.value.every(isReady))
 
 function isReady(file: FileItem) {
   return !file.sourceSize || file.sourceSize === file.size
-}
-
-function onInput(event: Event) {
-  if (!(event.target instanceof HTMLInputElement) || !event.target.files) {
-    return
-  }
-
-  return upload([...event.target.files])
 }
 
 async function encode(items: FileItem[]) {
@@ -221,144 +214,11 @@ async function saveSubtitle({ webVtt, assetId, language }: {
   savingSubtitle.value = false
 }
 
-const queue: {
-  file: File
-  _id: string
-}[] = []
-
-const uploading = ref(false)
-async function upload(sourceFiles: File[]) {
-  // check for existing files
-  const files: Record<string, { _id: string, start: number }>
-    = Object.fromEntries(
-      (await api<FileItem[]>('files', {
-        query: {
-          filter: JSON.stringify({
-            name: {
-              $in: [...sourceFiles].map(({ name }) => name),
-            },
-          }),
-        },
-      })).map((file: FileItem) => [file.name, {
-        _id: file._id,
-        start: file.size,
-      }]),
-    )
-
-  // prepare queue
-  for (const file of sourceFiles) {
-    const { _id } = files[file.name] || {}
-    queue.push({
-      file,
-      _id: _id ?? (await api<FileItem>('/files', {
-        method: 'POST',
-        body: {
-          name: file.name,
-          sourceSize: file.size,
-        },
-      }))._id,
-    })
-  }
-  await itemsRef.value?.refresh?.()
-  if (!uploading.value) {
-    uploadNext().catch((e) => {
-      console.warn(`Error uploading file: ${e.toString()}`)
-    })
-  }
-}
-
-class AbortError extends Error {}
-
-const uploadProgress = ref<Record<string, {
-  loaded: number
-  total: number
-}>>({})
-
-async function uploadNext() {
-  if (queue.length === 0) {
-    return
-  }
-
-  uploading.value = true
-  resume.value = false
-  const { file, _id } = queue.shift()!
-
-  let tries = 10
-  let done = false
-  let prevStart = 0
-  while (!done && tries > 0) {
-    const request = new XMLHttpRequest()
-
-    try {
-      const { size: start } = await api<FileItem>(`files/${_id}/upload`)
-      if (start - prevStart > 1000) {
-        // reset tries if there is still progression
-        tries = 10
-      }
-      prevStart = start
-
-      uploadProgress.value[_id] = {
-        loaded: start,
-        total: file.size,
-      }
-
-      await new Promise<void>((resolve, reject) => {
-        request.upload.addEventListener('loadend', () => {
-          uploadProgress.value[_id]!.loaded = uploadProgress.value[_id]?.total ?? 0
-          resolve()
-        })
-        request.upload.addEventListener('progress', (event: ProgressEvent) => {
-          uploadProgress.value[_id]!.loaded = start + event.loaded
-        })
-        request.addEventListener('error', reject)
-        request.addEventListener('abort', () => reject(new AbortError()))
-
-        request.open('PUT', new URL(`files/${_id}/upload/${start}`, config.apiUrl))
-        request.setRequestHeader('content-type', file.type)
-        request.setRequestHeader('authorization', `Bearer ${authStore.token}`)
-        request.send(file.slice(start))
-      })
-
-      done = true
-    }
-    catch (e) {
-      if (!(e instanceof AbortError)) {
-        // retry
-        tries--
-        await new Promise(resolve => setTimeout(resolve, 1000))
-        console.warn(e)
-        console.log(`Retrying upload (${tries} tries left)`)
-      }
-      else {
-        done = true
-      }
-    }
-  }
-
-  if (!done) {
-    snackbarStore.setError('An error occurred during upload')
-    queue.unshift({
-      _id,
-      file,
-    })
-    resume.value = true
-  }
-
-  await refreshNuxtData()
-
-  if (done && queue.length > 0) {
-    await uploadNext()
-  }
-  else {
-    uploading.value = false
-  }
-}
-
 function progress(item: FileItem): {
   modelValue: number
   color: string
 } {
-  const currentProgress = uploadProgress.value[item._id]
+  const currentProgress = uploadQueue.uploadProgress.value[item._id]
   const completeness = currentProgress
     ? currentProgress.loaded / currentProgress.total
     : item.size / (item.sourceSize === 0 ? item.size : item.sourceSize)
@@ -403,10 +263,11 @@ function onDragOver(event: DragEvent) {
 
 function onDrop(event: DragEvent) {
   dragCounter.value = 0
-  if (!event.dataTransfer) {
+  if (!event.dataTransfer?.files?.length) {
     return
   }
-  upload([...event.dataTransfer.files])
+  uploadDialog.value = true
+  void uploadQueue.addFiles([...event.dataTransfer.files])
 }
 
 const previewDialog = ref(false)
@@ -456,30 +317,30 @@ function preview(item: FileItem) {
         default-sort="-updatedAt"
       >
         <template #headerActions>
-          <v-btn
-            v-if="!resume"
-            tag="div"
-            color="primary"
-            variant="flat"
-            prepend-icon="mdi-cloud-upload-outline"
-            class="upload"
-          >
-            Upload
-            <input
-              type="file"
-              multiple
-              @change="onInput"
+          <div class="d-flex align-center ga-2">
+            <v-btn
+              v-if="uploadQueue.hasResumable.value"
+              color="warning"
+              variant="tonal"
+              prepend-icon="mdi-play-outline"
+              @click="uploadQueue.resume(); uploadDialog = true"
             >
-          </v-btn>
-          <v-btn
-            v-else
-            color="warning"
-            variant="flat"
-            prepend-icon="mdi-play-outline"
-            @click="uploadNext"
-          >
-            Resume upload
-          </v-btn>
+              Resume upload
+            </v-btn>
+            <v-btn
+              color="primary"
+              variant="flat"
+              prepend-icon="mdi-cloud-upload-outline"
+              @click="uploadDialog = true"
+            >
+              <template v-if="uploadQueue.isUploading.value">
+                Uploading ({{ uploadQueue.overallProgress.value.percent }}%)
+              </template>
+              <template v-else>
+                Upload
+              </template>
+            </v-btn>
+          </div>
         </template>
         <template #toolbar>
           <v-btn
@@ -584,7 +445,7 @@ function preview(item: FileItem) {
         </template>
         <template #[`item.size`]="{ value, item }">
           <span class="tabular-nums text-medium-emphasis">
-            {{ bytes(uploadProgress[item._id]?.loaded ?? value) }}
+            {{ bytes(uploadQueue.uploadProgress.value[item._id]?.loaded ?? value) }}
           </span>
         </template>
         <template #[`item.updatedAt`]="{ value }">
@@ -662,31 +523,31 @@ function preview(item: FileItem) {
       v-model="previewDialog"
       :file="selectedItem"
     />
+    <dialog-upload
+      v-model="uploadDialog"
+      :items="uploadQueue.items.value"
+      :is-uploading="uploadQueue.isUploading.value"
+      :is-paused="uploadQueue.isPaused.value"
+      :is-preparing="uploadQueue.isPreparing.value"
+      :has-resumable="uploadQueue.hasResumable.value"
+      :has-completed="uploadQueue.hasCompleted.value"
+      :transfer-rate="uploadQueue.transferRate.value"
+      :overall-progress="uploadQueue.overallProgress.value"
+      :eta-seconds="uploadQueue.etaSeconds.value"
+      @add-files="uploadQueue.addFiles"
+      @pause="uploadQueue.pause"
+      @resume="uploadQueue.resume"
+      @resume-item="uploadQueue.resumeItem"
+      @cancel-item="uploadQueue.cancelItem"
+      @cancel-all="uploadQueue.cancelAll"
+      @remove-item="uploadQueue.removeItem"
+      @move-item="uploadQueue.moveItem"
+      @clear-completed="uploadQueue.clearCompleted"
+    />
   </v-main>
 </template>
 
 <style scoped lang="scss">
-.upload {
-  position: relative;
-  overflow: hidden;
-
-  :deep(.v-btn__content) {
-    position: static;
-  }
-
-  input {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    top: 0;
-    margin-left: -140px;
-    width: calc(100% + 140px);
-    opacity: 0;
-    cursor: pointer;
-  }
-}
-
 .dropzone-overlay {
   position: fixed;
   inset: 16px;
