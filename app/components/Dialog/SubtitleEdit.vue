@@ -356,6 +356,22 @@ function scrollToCurrentMatch() {
   tableRef.value?.scrollToIndex(rowIndex, 'center')
 }
 
+function scrollToTop() {
+  if (rows.value.length === 0) {
+    return
+  }
+
+  tableRef.value?.scrollToIndex(0, 'start')
+}
+
+function scrollToBottom() {
+  if (rows.value.length === 0) {
+    return
+  }
+
+  tableRef.value?.scrollToIndex(rows.value.length - 1, 'end')
+}
+
 function nextMatch() {
   if (matchingIndices.value.length === 0) {
     return
@@ -749,6 +765,33 @@ function getRowProps({
                     title="Next match (Enter)"
                     aria-label="Next match"
                     @click="nextMatch"
+                  />
+                  <v-divider
+                    vertical
+                    inset
+                    class="mx-1"
+                  />
+                  <v-btn
+                    type="button"
+                    icon="mdi-arrow-collapse-up"
+                    variant="text"
+                    size="small"
+                    density="comfortable"
+                    :disabled="rows.length === 0"
+                    title="Scroll to top"
+                    aria-label="Scroll to top"
+                    @click="scrollToTop"
+                  />
+                  <v-btn
+                    type="button"
+                    icon="mdi-arrow-collapse-down"
+                    variant="text"
+                    size="small"
+                    density="comfortable"
+                    :disabled="rows.length === 0"
+                    title="Scroll to bottom"
+                    aria-label="Scroll to bottom"
+                    @click="scrollToBottom"
                   />
                 </div>
                 <div
