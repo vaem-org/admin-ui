@@ -116,6 +116,36 @@ function assignToAsset(item?: FileItem) {
   assignToAssetDialog.value = true
 }
 
+async function archive(items: FileItem[]) {
+  if (!(await confirm('Archive', `Are you sure you want to archive ${items.length > 1
+    ? 'these files'
+    : `"${items[0]?.name}"`
+  }?`))) {
+    return
+  }
+
+  const failed = []
+  for (const { _id, name } of items) {
+    try {
+      await api(`files/${_id}/archive`, {
+        method: 'POST',
+      })
+    }
+    catch (_e) {
+      failed.push(name)
+    }
+  }
+
+  if (failed.length > 0) {
+    snackbarStore.setError(`The following files failed to archive: ${failed.join(', ')}`)
+  }
+  else {
+    snackbarStore.setSuccess(`${items.length === 1 ? 'File' : 'Files'} archived successfully`)
+  }
+
+  await itemsRef.value?.refresh?.()
+}
+
 async function remove(items: FileItem[]) {
   if (!(await confirm('Remove', `Are you sure you want to remove ${items.length > 1
     ? 'these files'
@@ -365,6 +395,15 @@ function preview(item: FileItem) {
           <v-btn
             size="small"
             variant="tonal"
+            prepend-icon="mdi-archive-outline"
+            :disabled="selected.length === 0 || !allReady"
+            @click="archive(selected)"
+          >
+            Archive
+          </v-btn>
+          <v-btn
+            size="small"
+            variant="tonal"
             color="error"
             prepend-icon="mdi-trash-can-outline"
             :disabled="selected.length === 0"
@@ -413,6 +452,12 @@ function preview(item: FileItem) {
               title="Preview"
               prepend-icon="mdi-play-circle-outline"
               @click="preview(item)"
+            />
+            <v-list-item
+              v-if="isReady(item)"
+              title="Archive"
+              prepend-icon="mdi-archive-outline"
+              @click="archive([item])"
             />
             <v-divider class="my-1" />
             <v-list-item
