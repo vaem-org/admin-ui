@@ -275,20 +275,21 @@ async function exportItems(filenamePrefix: string,
     <v-card class="overflow-hidden">
       <div class="d-flex flex-wrap align-center justify-space-between ga-3 pa-3 border-b">
         <div class="d-flex flex-wrap align-center ga-2">
+          <slot name="toolbar" />
           <v-chip
-            v-if="model.length > 0"
             color="primary"
             variant="tonal"
             closable
-            class="tabular-nums font-weight-medium"
+            class="tabular-nums font-weight-medium selection-chip"
+            :class="{ 'selection-chip--hidden': model.length === 0 }"
+            :aria-hidden="model.length === 0"
             @click:close="model = []"
           >
             {{ model.length }} selected
           </v-chip>
-          <slot name="toolbar" />
         </div>
 
-        <div class="d-flex align-center ga-2 flex-grow-1 flex-sm-grow-0">
+        <div class="d-flex align-center justify-end ga-2 flex-grow-1 flex-sm-grow-0 ms-auto">
           <v-text-field
             v-model="search"
             prepend-inner-icon="mdi-magnify"
@@ -381,3 +382,17 @@ async function exportItems(filenamePrefix: string,
     </v-card>
   </div>
 </template>
+
+<style scoped lang="scss">
+.selection-chip {
+  min-width: 112px;
+  justify-content: center;
+  transition: opacity 150ms ease, visibility 150ms ease;
+
+  &--hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+</style>
