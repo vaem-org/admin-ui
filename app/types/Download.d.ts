@@ -83,6 +83,7 @@ export interface EnqueueDownloadInput {
   specs?: AsperaTransferSpec[]
   destinationDir?: string
   cookies?: string
+  password?: string
 }
 
 export interface QueueStats {

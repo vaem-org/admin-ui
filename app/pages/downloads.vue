@@ -46,16 +46,6 @@ const LINK_TYPE_LABELS: Record<DownloadLinkType, string> = {
   url: 'Direct URL',
 }
 
-const linkTypeItems: { title: string, value: DownloadLinkType | '' }[] = [
-  { title: 'Auto-detect', value: '' },
-  { title: 'Aspera', value: 'aspera' },
-  { title: 'MyAirbridge', value: 'myairbridge' },
-  { title: 'WeTransfer', value: 'wetransfer' },
-  { title: 'YouTube', value: 'youtube' },
-  { title: 'Vimeo', value: 'vimeo' },
-  { title: 'Direct URL', value: 'url' },
-]
-
 const STATUS_RANK: Record<DownloadJobStatus, number> = {
   downloading: 0,
   extracting: 1,
@@ -122,11 +112,7 @@ const jobs = ref<DownloadJob[]>([])
 const stats = ref<QueueStats>(defaultStats())
 const loading = ref(false)
 const loadError = ref<string | null>(null)
-
-const urlInput = ref('')
-const selectedType = ref<DownloadLinkType | ''>('')
-const urlError = ref<string | null>(null)
-const submitting = ref(false)
+const addDownloadDialog = ref(false)
 
 const statusFilter = ref<StatusFilter>('all')
 const search = ref('')
@@ -142,81 +128,6 @@ function getErrorMessage(error: unknown, fallback = 'An error occurred'): string
       ?? fallback
   }
   return error instanceof Error ? error.message : fallback
-}
-
-function guessLinkTypeFromUrl(rawUrl: string): DownloadLinkType | null {
-  try {
-    const parsed = new URL(rawUrl)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return null
-    }
-    const host = parsed.hostname.toLowerCase().replace(/\.$/, '')
-    if (host === 'wetransfer.com' || host.endsWith('.wetransfer.com') || host === 'we.tl' || host.endsWith('.we.tl')) {
-      return 'wetransfer'
-    }
-    if (host === 'myairbridge.com' || host.endsWith('.myairbridge.com') || host === 'mab.to' || host.endsWith('.mab.to')) {
-      return 'myairbridge'
-    }
-    if (
-      host === 'youtube.com' || host.endsWith('.youtube.com')
-      || host === 'youtu.be' || host.endsWith('.youtu.be')
-      || host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com')
-    ) {
-      return 'youtube'
-    }
-    if (host === 'vimeo.com' || host.endsWith('.vimeo.com')) {
-      return 'vimeo'
-    }
-    return 'aspera'
-  }
-  catch {
-    return null
-  }
-}
-
-function isValidHttpUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-  }
-  catch {
-    return false
-  }
-}
-
-const typeHint = computed(() => {
-  if (selectedType.value) {
-    return `Override: ${LINK_TYPE_LABELS[selectedType.value]}`
-  }
-  const trimmed = urlInput.value.trim()
-  const guessed = trimmed ? guessLinkTypeFromUrl(trimmed) : null
-  return guessed ? `Detected: ${LINK_TYPE_LABELS[guessed]}` : 'Auto-detected from URL'
-})
-
-function validateUrlField(allowEmpty = false): boolean {
-  const trimmed = urlInput.value.trim()
-  if (!trimmed) {
-    urlError.value = allowEmpty ? null : 'Enter a download URL.'
-    return allowEmpty
-  }
-  if (!isValidHttpUrl(trimmed)) {
-    urlError.value = 'Enter a valid URL starting with http:// or https://.'
-    return false
-  }
-  urlError.value = null
-  return true
-}
-
-function onUrlInput() {
-  if (urlError.value && isValidHttpUrl(urlInput.value.trim())) {
-    urlError.value = null
-  }
-}
-
-function onUrlBlur() {
-  if (urlInput.value.trim()) {
-    validateUrlField(true)
-  }
 }
 
 const finishedCount = computed(() => stats.value.completed + stats.value.failed + stats.value.cancelled)
@@ -431,37 +342,6 @@ async function fetchDownloads(showLoader = true) {
   }
 }
 
-async function addDownload() {
-  if (!validateUrlField(false)) {
-    return
-  }
-
-  const url = urlInput.value.trim()
-  const payload: { url: string, type?: DownloadLinkType } = { url }
-  if (selectedType.value) {
-    payload.type = selectedType.value
-  }
-
-  submitting.value = true
-  try {
-    const job = await api<DownloadJob>('downloads/downloads', {
-      method: 'POST',
-      body: payload,
-    })
-    urlInput.value = ''
-    selectedType.value = ''
-    urlError.value = null
-    snackbarStore.setSuccess(`Added ${getJobDisplayTitle(job)} to the download queue`)
-    await fetchDownloads(false)
-  }
-  catch (error) {
-    snackbarStore.setError(getErrorMessage(error, 'Failed to add download'))
-  }
-  finally {
-    submitting.value = false
-  }
-}
-
 async function togglePause() {
   togglingPause.value = true
   const endpoint = stats.value.paused ? 'downloads/queue/resume' : 'downloads/queue/pause'
@@ -609,78 +489,7 @@ await fetchDownloads()
               Manage Aspera, MyAirbridge, WeTransfer, YouTube, Vimeo, and direct URL downloads.
             </p>
           </div>
-          <div class="d-flex flex-wrap align-center ga-2">
-            <v-btn
-              :color="stats.paused ? 'warning' : undefined"
-              :variant="stats.paused ? 'tonal' : 'outlined'"
-              :prepend-icon="stats.paused ? 'mdi-play-outline' : 'mdi-pause'"
-              :loading="togglingPause"
-              :aria-pressed="stats.paused"
-              @click="togglePause"
-            >
-              {{ stats.paused ? 'Resume queue' : 'Pause queue' }}
-            </v-btn>
-            <v-btn
-              variant="outlined"
-              prepend-icon="mdi-broom"
-              :disabled="finishedCount === 0"
-              :loading="clearingFinished"
-              @click="clearFinished"
-            >
-              Clear finished
-            </v-btn>
-          </div>
         </div>
-
-        <v-card class="pa-4">
-          <v-form
-            aria-label="Add download"
-            @submit.prevent="addDownload"
-          >
-            <div class="d-flex flex-wrap align-start ga-3">
-              <v-text-field
-                v-model="urlInput"
-                label="Download URL"
-                name="url"
-                type="url"
-                autocomplete="url"
-                autocorrect="off"
-                autocapitalize="none"
-                spellcheck="false"
-                enterkeyhint="go"
-                prepend-inner-icon="mdi-link-variant"
-                placeholder="https://youtube.com/..., https://vimeo.com/..., https://we.tl/..., or Aspera URL"
-                clearable
-                :error-messages="urlError ? [urlError] : []"
-                :hide-details="!urlError"
-                class="flex-grow-1"
-                style="min-width: 260px;"
-                @update:model-value="onUrlInput"
-                @blur="onUrlBlur"
-              />
-              <v-select
-                v-model="selectedType"
-                label="Link type"
-                name="type"
-                :items="linkTypeItems"
-                :hint="typeHint"
-                persistent-hint
-                style="min-width: 190px; max-width: 220px;"
-              />
-              <v-btn
-                type="submit"
-                color="primary"
-                variant="flat"
-                prepend-icon="mdi-plus"
-                height="40"
-                :loading="submitting"
-                :disabled="submitting"
-              >
-                Add to queue
-              </v-btn>
-            </div>
-          </v-form>
-        </v-card>
 
         <v-alert
           v-if="loadError"
@@ -694,26 +503,41 @@ await fetchDownloads()
 
         <v-card class="overflow-hidden">
           <div class="d-flex flex-wrap align-center justify-space-between ga-3 pa-3 border-b">
-            <div
-              class="d-flex flex-wrap align-center ga-2"
-              role="group"
-              aria-label="Filter downloads by status"
-            >
-              <v-chip
-                v-for="option of filterOptions"
-                :key="option.value"
-                :color="statusFilter === option.value ? 'primary' : undefined"
-                :variant="statusFilter === option.value ? 'tonal' : 'outlined'"
-                :aria-pressed="statusFilter === option.value"
-                class="cursor-pointer"
-                @click="statusFilter = option.value"
+            <div class="d-flex flex-wrap align-center ga-2">
+              <v-btn
+                size="small"
+                variant="tonal"
+                color="primary"
+                prepend-icon="mdi-plus"
+                @click="addDownloadDialog = true"
               >
-                {{ option.label }}
-                <span class="ml-1 tabular-nums text-medium-emphasis">({{ option.count }})</span>
-              </v-chip>
+                Add to queue
+              </v-btn>
+              <v-btn
+                size="small"
+                variant="tonal"
+                :color="stats.paused ? 'warning' : undefined"
+                :prepend-icon="stats.paused ? 'mdi-play-outline' : 'mdi-pause'"
+                :loading="togglingPause"
+                :aria-pressed="stats.paused"
+                @click="togglePause"
+              >
+                {{ stats.paused ? 'Resume queue' : 'Pause queue' }}
+              </v-btn>
+              <v-btn
+                size="small"
+                variant="tonal"
+                color="error"
+                prepend-icon="mdi-broom"
+                :disabled="finishedCount === 0"
+                :loading="clearingFinished"
+                @click="clearFinished"
+              >
+                Clear finished
+              </v-btn>
             </div>
 
-            <div class="d-flex align-center ga-2 flex-grow-1 flex-sm-grow-0">
+            <div class="d-flex align-center justify-end ga-2 flex-grow-1 flex-sm-grow-0 ms-auto">
               <v-text-field
                 v-model="search"
                 type="search"
@@ -734,6 +558,26 @@ await fetchDownloads()
                 @click="fetchDownloads(true)"
               />
             </div>
+          </div>
+
+          <div
+            class="d-flex flex-wrap align-center ga-2 px-3 py-2 border-b bg-surface-light"
+            role="group"
+            aria-label="Filter downloads by status"
+          >
+            <v-chip
+              v-for="option of filterOptions"
+              :key="option.value"
+              size="small"
+              :color="statusFilter === option.value ? 'primary' : undefined"
+              :variant="statusFilter === option.value ? 'tonal' : 'outlined'"
+              :aria-pressed="statusFilter === option.value"
+              class="cursor-pointer"
+              @click="statusFilter = option.value"
+            >
+              {{ option.label }}
+              <span class="ml-1 tabular-nums text-medium-emphasis">({{ option.count }})</span>
+            </v-chip>
           </div>
 
           <v-data-table
@@ -866,7 +710,7 @@ await fetchDownloads()
                   No downloads in this view
                 </div>
                 <div class="text-body-2 text-medium-emphasis mt-1">
-                  Add an Aspera, MyAirbridge, WeTransfer, YouTube, Vimeo, or direct file URL above to start a download.
+                  Click "Add to queue" to start an Aspera, MyAirbridge, WeTransfer, YouTube, Vimeo, or direct file download.
                 </div>
               </div>
             </template>
@@ -874,5 +718,10 @@ await fetchDownloads()
         </v-card>
       </div>
     </div>
+
+    <dialog-add-download
+      v-model="addDownloadDialog"
+      @added="fetchDownloads(false)"
+    />
   </v-main>
 </template>
