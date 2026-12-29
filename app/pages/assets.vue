@@ -28,7 +28,6 @@ import { secondsToString } from '~/assets/secondsToString.js'
 
 const api = useAPI()
 const confirm = useConfirm()
-const sign = useSign()
 const snackbarStore = useSnackbarStore()
 const route = useRoute()
 
@@ -109,11 +108,14 @@ function preview(item?: Asset) {
   previewDialog.value = true
 }
 
-async function download(item?: Asset) {
+const downloadDialog = ref(false)
+function download(item?: Asset) {
   if (!item) {
     return
   }
-  location.href = await sign(`assets/${item._id}/download`)
+
+  selectedItem.value = item
+  downloadDialog.value = true
 }
 
 const shareAssetDialog = ref(false)
@@ -609,6 +611,11 @@ function onClickRow() {
       v-if="selectedItem"
       v-model="previewDialog"
       :asset-id="selectedItem._id"
+    />
+    <dialog-download-asset
+      v-if="selectedItem"
+      v-model="downloadDialog"
+      :item="selectedItem"
     />
     <dialog-share-asset
       v-if="selectedItem"

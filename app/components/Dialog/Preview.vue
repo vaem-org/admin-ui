@@ -31,7 +31,7 @@ const model = defineModel<boolean>()
 const info = ref<Info & { fileId: string }>()
 const videoRef = useTemplateRef<HTMLVideoElement>('video')
 const audio = ref<number[]>([])
-const ss = ref<string>('00:00:00.0')
+const ss = ref<string>('00:00:00.00')
 
 const api = useAPI()
 
